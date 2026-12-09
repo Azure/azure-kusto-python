@@ -195,7 +195,9 @@ class QueuedIngestClient(BaseIngestClient):
                 blob_client = blob_service.get_blob_client(container=container.object_name, blob=blob_name)
                 blob_client.upload_blob(data=stream, timeout=timeout)
                 self._resource_manager.report_resource_usage_result(container.storage_account_name, True)
-                return BlobDescriptor(blob_client.url, descriptor.size, descriptor.source_id)
+                blob_descriptor = BlobDescriptor(blob_client.url, descriptor.size, descriptor.source_id)
+                blob_descriptor._storage_api_version = _STORAGE_API_VERSION
+                return blob_descriptor
             except Exception as e:
                 retries_left = retries_left - 1
                 # TODO: log the retry once we have a proper logging system

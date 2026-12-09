@@ -6,6 +6,8 @@ from io import BytesIO
 from os import path
 
 import pytest
+import responses
+from azure.storage.blob import BlobClient
 
 from azure.kusto.ingest import FileDescriptor, BlobDescriptor, StreamDescriptor
 
@@ -22,6 +24,29 @@ class TestDescriptors:
     INVALID_UUID = "12345"
     TEST_UUID_STR = "5bcc12b7-e35c-4c76-a40a-2d89e6c2c7dd"
     TEST_UUID = uuid.UUID("5bcc12b7-e35c-4c76-a40a-2d89e6c2c7dd", version=4)
+
+    @responses.activate
+    def test_caller_owned_blob_size_uses_sdk_default_api(self):
+        blob_url = "https://storageaccount.blob.core.windows.net/tempstorage/blob"
+        responses.add(
+            responses.HEAD,
+            blob_url,
+            headers={
+                "Content-Length": "10",
+                "x-ms-blob-type": "BlockBlob",
+                "ETag": '"etag"',
+                "Last-Modified": "Wed, 01 Jul 2026 00:00:00 GMT",
+            },
+        )
+        with BlobClient.from_blob_url(blob_url) as client:
+            default_api_version = client.api_version
+
+        descriptor = BlobDescriptor(blob_url)
+        descriptor.fill_size()
+
+        assert descriptor.size == 10
+        assert len(responses.calls) == 1
+        assert responses.calls[0].request.headers["x-ms-version"] == default_api_version
 
     def test_unzipped_file_with_size(self):
         """Tests FileDescriptor with size and unzipped file."""

@@ -9,6 +9,7 @@ import uuid
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from unittest.mock import patch
+from urllib.parse import urlparse
 
 import pytest
 import responses
@@ -440,7 +441,12 @@ class TestQueuedIngestClient:
             )
 
         assert result.status == IngestionStatus.QUEUED
-        storage_requests = [call.request for call in responses.calls if call.request.url is not None and ".core.windows.net/" in call.request.url]
+        storage_requests = [
+            call.request
+            for call in responses.calls
+            if call.request.url is not None
+            and urlparse(call.request.url).hostname in {"storageaccount.blob.core.windows.net", "storageaccount.queue.core.windows.net"}
+        ]
         assert {request.method for request in storage_requests[:-1]} == {"PUT"}
         assert storage_requests[-1].method == "POST"
         assert all(request.headers["x-ms-version"] == "2025-07-05" for request in storage_requests)

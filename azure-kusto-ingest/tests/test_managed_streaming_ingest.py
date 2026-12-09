@@ -1,6 +1,7 @@
 import io
 import json
 import os
+import re
 import uuid
 from tempfile import NamedTemporaryFile
 from unittest.mock import patch
@@ -10,7 +11,7 @@ import responses
 
 from azure.kusto.data.data_format import DataFormat
 from azure.kusto.data.exceptions import KustoApiError
-from azure.kusto.ingest import ManagedStreamingIngestClient, IngestionProperties, IngestionStatus, BlobDescriptor
+from azure.kusto.ingest import ManagedStreamingIngestClient, IngestionProperties, IngestionStatus, BlobDescriptor, StreamDescriptor
 from .test_kusto_ingest_client import request_callback as queued_request_callback, assert_queued_upload, request_callback_throw_transient
 from .test_kusto_streaming_ingest_client import request_callback as streaming_request_callback, assert_managed_streaming_request_id
 
@@ -96,6 +97,37 @@ def transient_error_callback(helper: TransientResponseHelper, request, custom_re
 
 class TestManagedStreamingIngestClient:
     MOCKED_UUID_4 = uuid.UUID("11111111-1111-1111-1111-111111111111")
+
+    @responses.activate
+    @pytest.mark.parametrize("size", [None, 8])
+    @patch("azure.kusto.ingest.managed_streaming_ingest_client.ManagedStreamingIngestClient.MAX_STREAMING_SIZE_IN_BYTES", new=0)
+    @patch("azure.kusto.data.security._AadHelper.acquire_authorization_header", return_value=None)
+    @patch("azure.storage.queue.QueueClient.send_message")
+    def test_managed_blob_api_version(self, mock_send_message, mock_aad, size):
+        responses.add_callback(
+            responses.POST, "https://ingest-somecluster.kusto.windows.net/v1/rest/mgmt", callback=queued_request_callback, content_type="application/json"
+        )
+        blob_url = re.compile(r"https://storageaccount\.blob\.core\.windows\.net/tempstorage/")
+        blob_headers = {"ETag": '"etag"', "Last-Modified": "Wed, 01 Jul 2026 00:00:00 GMT"}
+        responses.add(responses.PUT, blob_url, status=201, headers=blob_headers)
+        if size is None:
+            responses.add(responses.HEAD, blob_url, headers={**blob_headers, "Content-Length": "8", "x-ms-blob-type": "BlockBlob"})
+
+        with ManagedStreamingIngestClient("https://ingest-somecluster.kusto.windows.net") as client:
+            with io.BytesIO(b"example\n") as stream:
+                descriptor = StreamDescriptor(stream, size=size)
+                blob_descriptor = client.queued_client.upload_blob(
+                    client.queued_client._get_containers(), descriptor, "database", "table", stream, None, 600, 1
+                )
+            assert blob_descriptor.size == size
+            result = client.ingest_from_blob(blob_descriptor, IngestionProperties(database="database", table="table"))
+
+        assert result.status == IngestionStatus.QUEUED
+        assert blob_descriptor.size == 8
+        storage_requests = [call.request for call in responses.calls if call.request.method in {"PUT", "HEAD"}]
+        assert [request.method for request in storage_requests] == (["PUT", "HEAD"] if size is None else ["PUT"])
+        assert all(request.headers["x-ms-version"] == "2025-07-05" for request in storage_requests)
+        mock_send_message.assert_called_once()
 
     @responses.activate
     @patch("azure.kusto.data.security._AadHelper.acquire_authorization_header", return_value=None)
