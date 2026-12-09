@@ -7,9 +7,8 @@ authors = [
 ]
 dependencies = [
     "azure-kusto-data",
-    # TODO - this has to be locked to this version due to https://github.com/Azure/azure-sdk-for-python/issues/40041
-    "azure-storage-blob==12.26.0",
-    "azure-storage-queue==12.13.0",
+    "azure-storage-blob>=12.26.0,<13",
+    "azure-storage-queue>=12.13.0,<13",
     "tenacity>=9.1.2",
 ]
 readme = "README.rst"

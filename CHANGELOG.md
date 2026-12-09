@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - Documented Microsoft Fabric Eventhouse support in the README, package descriptions and keywords.
+- Allow newer Azure Storage Blob and Queue 12.x SDKs while retaining Storage API `2025-07-05` for Kusto-managed ingestion and status storage. Minimum SDK versions remain Blob `12.26.0` and Queue `12.13.0`; caller-owned blob access is unchanged.
 
 ### Added
 - Added an error handling guide to the README.

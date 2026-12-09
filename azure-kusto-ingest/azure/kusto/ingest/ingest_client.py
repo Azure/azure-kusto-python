@@ -14,6 +14,7 @@ from azure.kusto.data.exceptions import KustoClosedError
 
 from ._ingest_telemetry import IngestTracingAttributes
 from ._resource_manager import _ResourceManager, _ResourceUri
+from ._storage_constants import _STORAGE_API_VERSION
 from .base_ingest_client import BaseIngestClient, IngestionResult, IngestionStatus
 from .descriptors import BlobDescriptor, FileDescriptor, StreamDescriptor
 from .exceptions import KustoQueueError
@@ -142,7 +143,7 @@ class QueuedIngestClient(BaseIngestClient):
         retries_left = min(self._MAX_RETRIES, len(queues))
         for queue in queues:
             try:
-                with QueueServiceClient(queue.account_uri, proxies=self._proxy_dict) as queue_service:
+                with QueueServiceClient(queue.account_uri, proxies=self._proxy_dict, api_version=_STORAGE_API_VERSION) as queue_service:
                     with queue_service.get_queue_client(queue=queue.object_name, message_encode_policy=TextBase64EncodePolicy()) as queue_client:
                         # trace enqueuing of blob for ingestion
                         invoker = lambda: queue_client.send_message(content=ingestion_blob_info_json, timeout=self._SERVICE_CLIENT_TIMEOUT_SECONDS)
@@ -190,7 +191,7 @@ class QueuedIngestClient(BaseIngestClient):
         retries_left = min(max_retries, len(containers))
         for container in containers:
             try:
-                blob_service = BlobServiceClient(container.account_uri, proxies=proxy_dict)
+                blob_service = BlobServiceClient(container.account_uri, proxies=proxy_dict, api_version=_STORAGE_API_VERSION)
                 blob_client = blob_service.get_blob_client(container=container.object_name, blob=blob_name)
                 blob_client.upload_blob(data=stream, timeout=timeout)
                 self._resource_manager.report_resource_usage_result(container.storage_account_name, True)
