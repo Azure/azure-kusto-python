@@ -5,6 +5,7 @@ import random
 from typing import List, Callable, TYPE_CHECKING
 
 from azure.kusto.ingest._resource_manager import _ResourceUri
+from azure.kusto.ingest._storage_constants import _STORAGE_API_VERSION
 from azure.storage.queue import QueueServiceClient, QueueClient, QueueMessage, TextBase64DecodePolicy
 
 if TYPE_CHECKING:
@@ -29,7 +30,9 @@ class StatusQueue:
 
     def _get_queues(self) -> List[QueueClient]:
         return [
-            QueueServiceClient(q.account_uri).get_queue_client(queue=q.object_name, message_decode_policy=TextBase64DecodePolicy())
+            QueueServiceClient(q.account_uri, api_version=_STORAGE_API_VERSION).get_queue_client(
+                queue=q.object_name, message_decode_policy=TextBase64DecodePolicy()
+            )
             for q in self.get_queues_func()
         ]
 

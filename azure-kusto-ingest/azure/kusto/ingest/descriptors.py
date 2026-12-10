@@ -144,6 +144,7 @@ class BlobDescriptor(DescriptorBase):
         self.path: str = path
         self.size: Optional[int] = size
         self.source_id: uuid.UUID = ensure_uuid(source_id)
+        self._storage_api_version: Optional[str] = None
 
     def get_tracing_attributes(self) -> dict:
         # Remove query parameters from self.path, if exists
@@ -153,7 +154,11 @@ class BlobDescriptor(DescriptorBase):
 
     def fill_size(self):
         if not self.size:
-            self.size = BlobClient.from_blob_url(self.path).get_blob_properties().size
+            if self._storage_api_version is None:
+                client = BlobClient.from_blob_url(self.path)
+            else:
+                client = BlobClient.from_blob_url(self.path, api_version=self._storage_api_version)
+            self.size = client.get_blob_properties().size
 
 
 class StreamDescriptor(DescriptorBase):

@@ -1,11 +1,15 @@
 # Copyright (c) Microsoft Corporation.
 # Licensed under the MIT License
+import base64
 import io
 import json
 import os
+import re
 import uuid
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from unittest.mock import patch
+from urllib.parse import urlparse
 
 import pytest
 import responses
@@ -406,6 +410,54 @@ class TestQueuedIngestClient:
     MOCKED_UUID_4 = uuid.UUID("11111111-1111-1111-1111-111111111111")
     MOCKED_PID = 64
     MOCKED_TIME = 100
+
+    @responses.activate
+    @patch("azure.kusto.ingest.managed_streaming_ingest_client.ManagedStreamingIngestClient.MAX_STREAMING_SIZE_IN_BYTES", new=0)
+    @patch("azure.kusto.data.security._AadHelper.acquire_authorization_header", return_value=None)
+    def test_storage_api_version(self, mock_aad, ingest_client_class):
+        responses.add_callback(
+            responses.POST, "https://ingest-somecluster.kusto.windows.net/v1/rest/mgmt", callback=request_callback, content_type="application/json"
+        )
+        responses.add(
+            responses.PUT,
+            re.compile(r"https://storageaccount\.blob\.core\.windows\.net/tempstorage/"),
+            status=201,
+            headers={"ETag": '"etag"', "Last-Modified": "Wed, 01 Jul 2026 00:00:00 GMT"},
+        )
+        responses.add(
+            responses.POST,
+            "https://storageaccount.queue.core.windows.net/readyforaggregation-secured/messages",
+            status=201,
+            content_type="application/xml",
+            body="<QueueMessagesList><QueueMessage><MessageId>message-id</MessageId><PopReceipt>receipt</PopReceipt>"
+            "<InsertionTime>Wed, 01 Jul 2026 00:00:00 GMT</InsertionTime>"
+            "<ExpirationTime>Wed, 08 Jul 2026 00:00:00 GMT</ExpirationTime>"
+            "<TimeNextVisible>Wed, 01 Jul 2026 00:00:00 GMT</TimeNextVisible></QueueMessage></QueueMessagesList>",
+        )
+
+        with ingest_client_class("https://ingest-somecluster.kusto.windows.net") as client:
+            result = client.ingest_from_stream(
+                io.BytesIO(b"1,example\n"), ingestion_properties=IngestionProperties(database="database", table="table", data_format=DataFormat.CSV)
+            )
+
+        assert result.status == IngestionStatus.QUEUED
+        storage_requests = [
+            call.request
+            for call in responses.calls
+            if call.request.url is not None
+            and urlparse(call.request.url).hostname in {"storageaccount.blob.core.windows.net", "storageaccount.queue.core.windows.net"}
+        ]
+        assert {request.method for request in storage_requests[:-1]} == {"PUT"}
+        assert storage_requests[-1].method == "POST"
+        assert all(request.headers["x-ms-version"] == "2025-07-05" for request in storage_requests)
+        body = storage_requests[-1].body
+        assert isinstance(body, (str, bytes))
+        encoded_message = ET.fromstring(body).findtext("MessageText")
+        assert encoded_message is not None
+        message = json.loads(base64.b64decode(encoded_message))
+        assert message["DatabaseName"] == "database"
+        assert message["TableName"] == "table"
+        assert message["BlobPath"] == result.blob_uri
 
     @responses.activate
     @patch(

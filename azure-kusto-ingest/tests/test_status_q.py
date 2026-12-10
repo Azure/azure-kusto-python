@@ -1,5 +1,6 @@
 # Copyright (c) Microsoft Corporation.
 # Licensed under the MIT License
+import base64
 import json
 import time
 import unittest
@@ -7,6 +8,7 @@ import uuid
 from unittest import mock
 from uuid import uuid4
 
+import responses
 from azure.storage.queue import QueueMessage, QueueClient
 
 from azure.kusto.ingest import QueuedIngestClient, IngestionResult, IngestionStatus
@@ -83,6 +85,40 @@ def get_resource_uri(account: str, container: str) -> _ResourceUri:
 
 
 class StatusQTests(unittest.TestCase):
+    @responses.activate
+    def test_storage_api_version(self):
+        with QueuedIngestClient("some-cluster") as client:
+            with (
+                mock.patch.object(client._resource_manager, "get_successful_ingestions_queues", return_value=[get_resource_uri("storageaccount", "success")]),
+                mock.patch.object(client._resource_manager, "get_failed_ingestions_queues", return_value=[get_resource_uri("storageaccount", "failure")]),
+            ):
+                queues = KustoIngestStatusQueues(client)
+                for success, name, queue in [(True, "success", queues.success), (False, "failure", queues.failure)]:
+                    with self.subTest(queue=name):
+                        message = mock_message(success)
+                        content = base64.b64encode(message.content.encode()).decode()
+                        url = f"https://storageaccount.queue.core.windows.net/{name}/messages"
+                        responses.add(
+                            responses.GET,
+                            url,
+                            content_type="application/xml",
+                            body=f"<QueueMessagesList><QueueMessage><MessageId>{message.id}</MessageId>"
+                            "<InsertionTime>Wed, 01 Jul 2026 00:00:00 GMT</InsertionTime>"
+                            "<ExpirationTime>Wed, 08 Jul 2026 00:00:00 GMT</ExpirationTime>"
+                            "<TimeNextVisible>Wed, 01 Jul 2026 00:00:00 GMT</TimeNextVisible>"
+                            f"<PopReceipt>receipt</PopReceipt><DequeueCount>1</DequeueCount><MessageText>{content}</MessageText>"
+                            "</QueueMessage></QueueMessagesList>",
+                        )
+                        responses.add(responses.DELETE, f"{url}/{message.id}", status=204)
+
+                        for result in [queue.peek(), queue.pop()]:
+                            assert len(result) == 1
+                            assert isinstance(result[0], SuccessMessage if success else FailureMessage)
+                            assert result[0].OperationId == str(message.id)
+
+        assert [call.request.method for call in responses.calls] == ["GET", "GET", "DELETE"] * 2
+        assert all(call.request.headers["x-ms-version"] == "2025-07-05" for call in responses.calls)
+
     def test_init(self):
         client = QueuedIngestClient("some-cluster")
         qs = KustoIngestStatusQueues(client)
