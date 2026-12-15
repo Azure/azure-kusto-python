@@ -129,7 +129,7 @@ jobs:
     condition: always()
     inputs:
       targetPath: test-results
-      artifact: Test Results (Python $(pythonVersion))
+      artifact: Test Results (Python $(pythonVersion)) - stage$(System.StageAttempt)-job$(System.JobAttempt)
 
   - task: PublishTestResults@2
     displayName: Publish test results
@@ -146,4 +146,4 @@ jobs:
     condition: and(succeeded(), eq(variables['pythonVersion'], '3.9'), eq(variables['Build.SourceBranch'], 'refs/heads/master'))
     inputs:
       targetPath: docs
-      artifact: documentation
+      artifact: documentation-stage$(System.StageAttempt)-job$(System.JobAttempt)
