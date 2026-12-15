@@ -1,11 +1,14 @@
 # Copyright (c) Microsoft Corporation.
 # Licensed under the MIT License
+import asyncio
+import uuid
 from datetime import datetime, timedelta, timezone
 from email.utils import format_datetime
 from io import BytesIO
-from unittest.mock import AsyncMock, Mock, patch
+from unittest.mock import AsyncMock, Mock, patch, sentinel
 
 import pytest
+import responses
 from aioresponses import aioresponses
 from requests import Response
 
@@ -13,6 +16,7 @@ from azure.kusto.data import ClientRequestProperties, KustoClient
 from azure.kusto.data.aio import KustoClient as AsyncKustoClient
 from azure.kusto.data.client_base import ExecuteRequestParams
 from azure.kusto.data.exceptions import KustoApiError, KustoNetworkError, KustoServiceError, KustoThrottlingError
+from azure.kusto.ingest import IngestionProperties, ManagedStreamingIngestClient
 from e2e_retry import retry_request, retry_request_async
 
 
@@ -20,6 +24,20 @@ from e2e_retry import retry_request, retry_request_async
 def retry_sleeps():
     with patch("time.sleep") as sync_sleep, patch("asyncio.sleep", new_callable=AsyncMock) as async_sleep:
         yield sync_sleep, async_sleep
+
+
+@pytest.fixture
+def retry_clock(monkeypatch, retry_sleeps):
+    clock = Mock(return_value=0.0)
+
+    def advance(seconds):
+        clock.return_value += seconds
+
+    monkeypatch.setattr("e2e_retry.monotonic", clock)
+    monkeypatch.setattr("e2e_retry._THROTTLE_RETRY_WINDOW_SECONDS", 10)
+    retry_sleeps[0].side_effect = advance
+    retry_sleeps[1].side_effect = advance
+    return clock
 
 
 def make_request(query="table | count", stream=None):
@@ -53,7 +71,7 @@ def test_retry_transient_query(status, caplog):
     assert retry_request(make_request(), operation) == "ok"
 
     assert operation.call_count == 2
-    assert "attempt 2/5" in caplog.text
+    assert "attempt 2 in" in caplog.text
 
 
 @pytest.mark.asyncio
@@ -80,15 +98,149 @@ async def test_async_client_throttling_response_respects_retry_after(retry_sleep
 
 
 def test_retry_exhaustion_preserves_failure_and_exponential_delays(retry_sleeps):
-    error = make_error(429)
+    error = make_error(503)
     operation = Mock(side_effect=error)
     with patch("random.uniform", side_effect=lambda low, high: high):
-        with pytest.raises(KustoThrottlingError) as raised:
+        with pytest.raises(KustoServiceError) as raised:
             retry_request(make_request(), operation)
 
     assert raised.value is error
     assert operation.call_count == 5
     assert [call.args[0] for call in retry_sleeps[0].call_args_list] == [1, 2, 4, 8]
+
+
+@pytest.mark.parametrize("query", ["table | count", ".ingest inline into table t <| 1"])
+def test_throttling_retries_beyond_transient_attempt_limit(query, retry_sleeps):
+    operation = Mock(side_effect=[make_error(429)] * 7 + ["ok"])
+
+    with patch("random.uniform", side_effect=lambda low, high: high):
+        assert retry_request(make_request(query), operation) == "ok"
+
+    assert operation.call_count == 8
+    assert [call.args[0] for call in retry_sleeps[0].call_args_list] == [1, 2, 4, 8, 16, 30, 30]
+
+
+@pytest.mark.asyncio
+async def test_throttling_retries_beyond_transient_attempt_limit_async(retry_sleeps):
+    operation = AsyncMock(side_effect=[make_error(429)] * 7 + ["ok"])
+
+    with patch("random.uniform", side_effect=lambda low, high: high):
+        assert await retry_request_async(make_request(".ingest inline into table t <| 1"), operation) == "ok"
+
+    assert operation.await_count == 8
+    assert [call.args[0] for call in retry_sleeps[1].await_args_list] == [1, 2, 4, 8, 16, 30, 30]
+
+
+def test_throttling_retry_window_preserves_failure(retry_clock, retry_sleeps, caplog):
+    error = make_error(429)
+    operation = Mock(side_effect=[error] * 5 + ["ok"])
+
+    with patch("random.uniform", side_effect=lambda low, high: high):
+        with pytest.raises(KustoThrottlingError) as raised:
+            retry_request(make_request(), operation)
+
+    assert raised.value is error
+    assert operation.call_count == 4
+    assert [call.args[0] for call in retry_sleeps[0].call_args_list] == [1, 2, 4]
+    assert "retry window" in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_throttling_retry_window_preserves_failure_async(retry_clock, retry_sleeps):
+    error = make_error(429)
+    operation = AsyncMock(side_effect=[error] * 5 + ["ok"])
+
+    with patch("random.uniform", side_effect=lambda low, high: high):
+        with pytest.raises(KustoThrottlingError) as raised:
+            await retry_request_async(make_request(), operation)
+
+    assert raised.value is error
+    assert operation.await_count == 4
+    assert [call.args[0] for call in retry_sleeps[1].await_args_list] == [1, 2, 4]
+
+
+@pytest.mark.parametrize("retry_after", [10, 60])
+def test_retry_after_cannot_exceed_throttling_retry_window(retry_after, retry_clock, retry_sleeps):
+    error = make_error(429, {"Retry-After": str(retry_after)})
+    operation = Mock(side_effect=[error, "ok"])
+
+    with pytest.raises(KustoThrottlingError) as raised:
+        retry_request(make_request(), operation)
+
+    assert raised.value is error
+    operation.assert_called_once()
+    retry_sleeps[0].assert_not_called()
+
+
+@pytest.mark.parametrize("status", [400, 403, 503])
+def test_failure_after_throttling_preserves_retry_policy(status):
+    error = make_error(status)
+    operation = Mock(side_effect=[make_error(429)] * 7 + [error] * 5)
+
+    with pytest.raises(KustoServiceError) as raised:
+        retry_request(make_request(), operation)
+
+    assert raised.value is error
+    assert operation.call_count == 7 + (5 if status == 503 else 1)
+
+
+@pytest.mark.asyncio
+async def test_cancellation_after_throttling_is_not_retried():
+    operation = AsyncMock(side_effect=[make_error(429)] * 7 + [asyncio.CancelledError()])
+
+    with pytest.raises(asyncio.CancelledError):
+        await retry_request_async(make_request(), operation)
+
+    assert operation.await_count == 8
+
+
+def test_managed_streaming_throttling_is_not_retried():
+    request = make_request(stream=BytesIO(b"data"))
+    request.request_headers["x-ms-client-request-id"] = ManagedStreamingIngestClient._get_request_id(uuid.uuid4(), 0)
+    error = make_error(429)
+    operation = Mock(side_effect=[error, "ok"])
+
+    with pytest.raises(KustoThrottlingError) as raised:
+        retry_request(request, operation)
+
+    assert raised.value is error
+    assert operation.call_count == 1
+
+
+@pytest.mark.asyncio
+async def test_managed_streaming_throttling_is_not_retried_async():
+    request = make_request(stream=BytesIO(b"data"))
+    request.request_headers["x-ms-client-request-id"] = ManagedStreamingIngestClient._get_request_id(uuid.uuid4(), 0)
+    error = make_error(429)
+    operation = AsyncMock(side_effect=[error, "ok"])
+
+    with pytest.raises(KustoThrottlingError) as raised:
+        await retry_request_async(request, operation)
+
+    assert raised.value is error
+    assert operation.await_count == 1
+
+
+def test_managed_streaming_throttling_reaches_queued_fallback(monkeypatch):
+    sync_execute = KustoClient._execute
+
+    def execute(client, endpoint, request, properties=None, stream_response=False):
+        return retry_request(request, lambda: sync_execute(client, endpoint, request, properties, stream_response))
+
+    monkeypatch.setattr(KustoClient, "_execute", execute)
+    endpoint = "https://dummy.kusto.windows.net/v1/rest/ingest/db/table"
+    with responses.RequestsMock(assert_all_requests_are_fired=False) as http, ManagedStreamingIngestClient("https://dummy.kusto.windows.net") as client:
+        for _ in range(3):
+            http.add(responses.POST, endpoint, status=429, json={})
+        http.add(responses.POST, endpoint, json={"Tables": [{"TableName": "Table_0", "Columns": [], "Rows": []}]})
+        queued_ingest = Mock(return_value=sentinel.queued_result)
+        monkeypatch.setattr(client.queued_client, "ingest_from_stream", queued_ingest)
+        client._set_retry_settings(0)
+
+        assert client.ingest_from_stream(BytesIO(b"1\n"), IngestionProperties(database="db", table="table")) is sentinel.queued_result
+
+        queued_ingest.assert_called_once()
+        assert [call.request.headers["x-ms-client-request-id"].rsplit(";", 1)[1] for call in http.calls] == ["0", "1", "2"]
 
 
 @pytest.mark.parametrize("status", [400, 401, 403])

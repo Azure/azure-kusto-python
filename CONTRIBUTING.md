@@ -129,18 +129,25 @@ and test/documentation artifacts.
 Azure matrix jobs run in parallel, with up to five jobs at a time.
 Each trusted job runs unit tests with eight pytest workers, followed by E2E tests
 with eight workers, allowing up to 40 E2E workers per pipeline run.
-E2E-only pytest fixtures retry individual Kusto requests up to five attempts with
-randomized exponential backoff capped at 30 seconds, honoring a longer
-`Retry-After` delay when supplied. Throttled requests are retried only when their
-bodies can be replayed; other transient HTTP and network failures are retried
-only for queries and read-only management commands. Ambiguous ingestion failures,
-permanent errors, and failed assertions are not retried.
+E2E-only pytest fixtures retry throttled Kusto requests with randomized exponential
+backoff capped at 30 seconds, honoring a longer `Retry-After` delay when supplied.
+Throttled requests are retried only when their bodies can be replayed, without
+consuming the retry-attempt budget for other transient failures. Instead, each
+request has a five-minute throttling retry window measured with a monotonic clock.
+A retry is not started if its backoff or `Retry-After` delay would exhaust that window;
+exhaustion is logged and the last throttling error is raised.
+The window bounds retries, not an in-flight HTTP request; SDK request timeouts still apply.
+Other transient HTTP and network failures are limited to five attempts, only for
+queries and read-only management commands.
+Ambiguous ingestion failures, permanent errors, and failed assertions are not retried.
 These fixtures also cover E2E class setup but do not change unit tests or the
-SDK's production behavior. Existing higher-level SDK retry and fallback policies
-remain in effect.
-On the Ubuntu CI agents, the entire E2E invocation has a 25-minute process timeout.
-Expiry fails the job and terminates the process group, with a forced kill after
-a further 30 seconds if needed. A hard timeout can interrupt table cleanup.
+SDK's production behavior. Managed streaming requests bypass the E2E retry layer
+so the SDK's three-attempt policy and queued-ingestion fallback remain in effect.
+Local `poe test`, `poe test-e2e`, and direct `pytest` invocations all use the same
+request-level retry window and retain pytest's normal cancellation and teardown behavior.
+On the Ubuntu CI agents, the existing 25-minute timeout covers the entire E2E
+invocation, including dependency synchronization. It terminates the process group
+on expiry and may interrupt table cleanup.
 Concurrent pipeline runs still share backend capacity.
 The suites write separate JUnit reports under `test-results/`, published together.
 Python versions are provisioned with `uv python install`, rather than the hosted
