@@ -5,7 +5,7 @@ import json
 import uuid
 from datetime import timedelta
 from typing import Union, Optional, Any, NoReturn, ClassVar, TYPE_CHECKING, cast
-from urllib.parse import urljoin
+from urllib.parse import quote, urljoin
 
 from requests import Response, Session
 
@@ -65,6 +65,12 @@ class _KustoClientBase(abc.ABC):
 
     def _get_database_or_default(self, database_name: Optional[str]) -> str:
         return database_name or self.default_database
+
+    def _get_streaming_ingest_endpoint(self, database: str, table: str, stream_format: str, mapping_name: Optional[str] = None) -> str:
+        endpoint = self._streaming_ingest_endpoint + quote(database, safe="") + "/" + quote(table, safe="") + "?streamFormat=" + quote(stream_format, safe="")
+        if mapping_name is not None:
+            endpoint += "&mappingName=" + quote(mapping_name, safe="")
+        return endpoint
 
     def close(self):
         self._is_closed = True

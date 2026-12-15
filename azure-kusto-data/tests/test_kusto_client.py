@@ -266,3 +266,11 @@ class TestKustoClient(KustoClientTestsMixin):
         for actual_url, expected in tests.items():
             kcsb = KustoConnectionStringBuilder(actual_url)
             assert (kcsb.data_source, kcsb.initial_catalog) == expected
+
+    def test_streaming_ingest_endpoint_encodes_path_and_query_values(self):
+        with KustoClient(self.HOST) as client:
+            assert client._get_streaming_ingest_endpoint("db", "table", "csv") == client._streaming_ingest_endpoint + "db/table?streamFormat=csv"
+            assert (
+                client._get_streaming_ingest_endpoint("my db", "t/../x?a=1", "json", "m&n=#1")
+                == client._streaming_ingest_endpoint + "my%20db/t%2F..%2Fx%3Fa%3D1?streamFormat=json&mappingName=m%26n%3D%231"
+            )
