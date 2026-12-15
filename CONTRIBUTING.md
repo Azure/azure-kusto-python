@@ -151,9 +151,13 @@ and GitHub Pages deployment. The Azure documentation artifact alone does not dep
 
 The Azure pipeline imports the `azure-kusto-python-e2e` variable group.
 Authorize this pipeline to use the group in Azure DevOps Library > Pipeline permissions.
+The YAML sets `ENGINE_CONNECTION_STRING` to
+`https://kustoossidc.jioindiacentral.kusto.windows.net` after importing the group,
+overriding any legacy value there. Ingestion tests infer the corresponding
+`https://ingest-kustoossidc.jioindiacentral.kusto.windows.net` endpoint.
 Configure these variables in the group:
 
-- `TEST_DATABASE` and `ENGINE_CONNECTION_STRING` are required.
+- `TEST_DATABASE` is required.
 - Secret `TEST_BLOB` (a blob SAS URI for `dataset.csv`) enables blob-ingestion coverage.
 - `APPLICATION_INSIGHTS_ENGINE_CONNECTION_STRING` enables Application Insights coverage;
   `APPLICATION_INSIGHTS_TEST_DATABASE` is required when that connection string is configured.

@@ -11,6 +11,8 @@ pool:
 
 variables:
 - group: azure-kusto-python-e2e
+- name: ENGINE_CONNECTION_STRING
+  value: https://kustoossidc.jioindiacentral.kusto.windows.net
 
 jobs:
 - job: BuildAndTest
@@ -77,7 +79,7 @@ jobs:
         for name in TEST_DATABASE ENGINE_CONNECTION_STRING; do
           value="${!name:-}"
           if [[ -z "$value" || "$value" == "\$($name)" ]]; then
-            echo "##vso[task.logissue type=error]Missing required variable in azure-kusto-python-e2e: $name"
+            echo "##vso[task.logissue type=error]Missing required E2E test variable: $name"
             exit 1
           fi
         done
