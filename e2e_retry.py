@@ -56,11 +56,14 @@ class _RequestRetry:
         self._read_only = (
             isinstance(query, str) and bool(query.strip()) and (not query.lstrip().startswith(".") or query.lstrip().lower().startswith((".show ", ".get ")))
         )
+        self._managed_streaming = request.request_headers.get("x-ms-client-request-id", "").startswith("KPC.executeManagedStreamingIngest;")
         self._transient_failures = 0
         self._backoff = wait_random_exponential(multiplier=1, max=30)
 
     def should_retry(self, state: RetryCallState) -> bool:
         error = state.outcome.exception() if state.outcome is not None else None
+        if self._managed_streaming:
+            return False
         if not self._replayable or (self._stream is not None and self._stream.closed):
             if isinstance(error, KustoThrottlingError):
                 _LOGGER.warning("Cannot retry a throttled E2E Kusto request because its body cannot be replayed.")

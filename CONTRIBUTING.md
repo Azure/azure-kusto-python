@@ -136,11 +136,15 @@ consuming the retry-attempt budget. Other transient HTTP and network failures
 are limited to five attempts, only for queries and read-only management commands.
 Ambiguous ingestion failures, permanent errors, and failed assertions are not retried.
 These fixtures also cover E2E class setup but do not change unit tests or the
-SDK's production behavior. Existing higher-level SDK retry and fallback policies
-remain in effect.
-On the Ubuntu CI agents, the entire E2E invocation has a 25-minute process timeout.
-Expiry fails the job and terminates the process group, with a forced kill after
-a further 30 seconds if needed. A hard timeout can interrupt table cleanup.
+SDK's production behavior. Managed streaming requests bypass the E2E retry layer
+so the SDK's three-attempt policy and queued-ingestion fallback remain in effect.
+Both `poe test` and `poe test-e2e` run pytest through a cross-platform 25-minute
+process watchdog. Expiry returns exit code 124 and terminates pytest and its
+worker processes, force-killing any survivors after a further 30 seconds.
+The watchdog uses psutil, provided by the existing `pytest-xdist[psutil]` development
+dependency. Direct `pytest` invocations bypass this watchdog.
+On the Ubuntu CI agents, an additional 25-minute timeout covers the entire E2E
+invocation, including dependency synchronization. A hard timeout can interrupt table cleanup.
 Concurrent pipeline runs still share backend capacity.
 The suites write separate JUnit reports under `test-results/`, published together.
 Python versions are provisioned with `uv python install`, rather than the hosted

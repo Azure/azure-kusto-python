@@ -1,12 +1,14 @@
 # Copyright (c) Microsoft Corporation.
 # Licensed under the MIT License
 import asyncio
+import uuid
 from datetime import datetime, timedelta, timezone
 from email.utils import format_datetime
 from io import BytesIO
-from unittest.mock import AsyncMock, Mock, patch
+from unittest.mock import AsyncMock, Mock, patch, sentinel
 
 import pytest
+import responses
 from aioresponses import aioresponses
 from requests import Response
 
@@ -14,6 +16,7 @@ from azure.kusto.data import ClientRequestProperties, KustoClient
 from azure.kusto.data.aio import KustoClient as AsyncKustoClient
 from azure.kusto.data.client_base import ExecuteRequestParams
 from azure.kusto.data.exceptions import KustoApiError, KustoNetworkError, KustoServiceError, KustoThrottlingError
+from azure.kusto.ingest import IngestionProperties, ManagedStreamingIngestClient
 from e2e_retry import retry_request, retry_request_async
 
 
@@ -134,6 +137,55 @@ async def test_cancellation_after_throttling_is_not_retried():
         await retry_request_async(make_request(), operation)
 
     assert operation.await_count == 8
+
+
+def test_managed_streaming_throttling_is_not_retried():
+    request = make_request(stream=BytesIO(b"data"))
+    request.request_headers["x-ms-client-request-id"] = ManagedStreamingIngestClient._get_request_id(uuid.uuid4(), 0)
+    error = make_error(429)
+    operation = Mock(side_effect=[error, "ok"])
+
+    with pytest.raises(KustoThrottlingError) as raised:
+        retry_request(request, operation)
+
+    assert raised.value is error
+    assert operation.call_count == 1
+
+
+@pytest.mark.asyncio
+async def test_managed_streaming_throttling_is_not_retried_async():
+    request = make_request(stream=BytesIO(b"data"))
+    request.request_headers["x-ms-client-request-id"] = ManagedStreamingIngestClient._get_request_id(uuid.uuid4(), 0)
+    error = make_error(429)
+    operation = AsyncMock(side_effect=[error, "ok"])
+
+    with pytest.raises(KustoThrottlingError) as raised:
+        await retry_request_async(request, operation)
+
+    assert raised.value is error
+    assert operation.await_count == 1
+
+
+def test_managed_streaming_throttling_reaches_queued_fallback(monkeypatch):
+    sync_execute = KustoClient._execute
+
+    def execute(client, endpoint, request, properties=None, stream_response=False):
+        return retry_request(request, lambda: sync_execute(client, endpoint, request, properties, stream_response))
+
+    monkeypatch.setattr(KustoClient, "_execute", execute)
+    endpoint = "https://dummy.kusto.windows.net/v1/rest/ingest/db/table"
+    with responses.RequestsMock(assert_all_requests_are_fired=False) as http, ManagedStreamingIngestClient("https://dummy.kusto.windows.net") as client:
+        for _ in range(3):
+            http.add(responses.POST, endpoint, status=429, json={})
+        http.add(responses.POST, endpoint, json={"Tables": [{"TableName": "Table_0", "Columns": [], "Rows": []}]})
+        queued_ingest = Mock(return_value=sentinel.queued_result)
+        monkeypatch.setattr(client.queued_client, "ingest_from_stream", queued_ingest)
+        client._set_retry_settings(0)
+
+        assert client.ingest_from_stream(BytesIO(b"1\n"), IngestionProperties(database="db", table="table")) is sentinel.queued_result
+
+        queued_ingest.assert_called_once()
+        assert [call.request.headers["x-ms-client-request-id"].rsplit(";", 1)[1] for call in http.calls] == ["0", "1", "2"]
 
 
 @pytest.mark.parametrize("status", [400, 401, 403])
