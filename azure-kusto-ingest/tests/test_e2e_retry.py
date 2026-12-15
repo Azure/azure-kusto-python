@@ -26,6 +26,20 @@ def retry_sleeps():
         yield sync_sleep, async_sleep
 
 
+@pytest.fixture
+def retry_clock(monkeypatch, retry_sleeps):
+    clock = Mock(return_value=0.0)
+
+    def advance(seconds):
+        clock.return_value += seconds
+
+    monkeypatch.setattr("e2e_retry.monotonic", clock)
+    monkeypatch.setattr("e2e_retry._THROTTLE_RETRY_WINDOW_SECONDS", 10)
+    retry_sleeps[0].side_effect = advance
+    retry_sleeps[1].side_effect = advance
+    return clock
+
+
 def make_request(query="table | count", stream=None):
     with KustoClient("https://dummy.kusto.windows.net") as client:
         return ExecuteRequestParams(
@@ -115,6 +129,47 @@ async def test_throttling_retries_beyond_transient_attempt_limit_async(retry_sle
 
     assert operation.await_count == 8
     assert [call.args[0] for call in retry_sleeps[1].await_args_list] == [1, 2, 4, 8, 16, 30, 30]
+
+
+def test_throttling_retry_window_preserves_failure(retry_clock, retry_sleeps, caplog):
+    error = make_error(429)
+    operation = Mock(side_effect=[error] * 5 + ["ok"])
+
+    with patch("random.uniform", side_effect=lambda low, high: high):
+        with pytest.raises(KustoThrottlingError) as raised:
+            retry_request(make_request(), operation)
+
+    assert raised.value is error
+    assert operation.call_count == 4
+    assert [call.args[0] for call in retry_sleeps[0].call_args_list] == [1, 2, 4]
+    assert "retry window" in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_throttling_retry_window_preserves_failure_async(retry_clock, retry_sleeps):
+    error = make_error(429)
+    operation = AsyncMock(side_effect=[error] * 5 + ["ok"])
+
+    with patch("random.uniform", side_effect=lambda low, high: high):
+        with pytest.raises(KustoThrottlingError) as raised:
+            await retry_request_async(make_request(), operation)
+
+    assert raised.value is error
+    assert operation.await_count == 4
+    assert [call.args[0] for call in retry_sleeps[1].await_args_list] == [1, 2, 4]
+
+
+@pytest.mark.parametrize("retry_after", [10, 60])
+def test_retry_after_cannot_exceed_throttling_retry_window(retry_after, retry_clock, retry_sleeps):
+    error = make_error(429, {"Retry-After": str(retry_after)})
+    operation = Mock(side_effect=[error, "ok"])
+
+    with pytest.raises(KustoThrottlingError) as raised:
+        retry_request(make_request(), operation)
+
+    assert raised.value is error
+    operation.assert_called_once()
+    retry_sleeps[0].assert_not_called()
 
 
 @pytest.mark.parametrize("status", [400, 403, 503])

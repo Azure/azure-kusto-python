@@ -132,19 +132,22 @@ with eight workers, allowing up to 40 E2E workers per pipeline run.
 E2E-only pytest fixtures retry throttled Kusto requests with randomized exponential
 backoff capped at 30 seconds, honoring a longer `Retry-After` delay when supplied.
 Throttled requests are retried only when their bodies can be replayed, without
-consuming the retry-attempt budget. Other transient HTTP and network failures
-are limited to five attempts, only for queries and read-only management commands.
+consuming the retry-attempt budget for other transient failures. Instead, each
+request has a five-minute throttling retry window measured with a monotonic clock.
+A retry is not started if its backoff or `Retry-After` delay would exhaust that window;
+exhaustion is logged and the last throttling error is raised.
+The window bounds retries, not an in-flight HTTP request; SDK request timeouts still apply.
+Other transient HTTP and network failures are limited to five attempts, only for
+queries and read-only management commands.
 Ambiguous ingestion failures, permanent errors, and failed assertions are not retried.
 These fixtures also cover E2E class setup but do not change unit tests or the
 SDK's production behavior. Managed streaming requests bypass the E2E retry layer
 so the SDK's three-attempt policy and queued-ingestion fallback remain in effect.
-Both `poe test` and `poe test-e2e` run pytest through a cross-platform 25-minute
-process watchdog. Expiry returns exit code 124 and terminates pytest and its
-worker processes, force-killing any survivors after a further 30 seconds.
-The watchdog uses psutil, provided by the existing `pytest-xdist[psutil]` development
-dependency. Direct `pytest` invocations bypass this watchdog.
-On the Ubuntu CI agents, an additional 25-minute timeout covers the entire E2E
-invocation, including dependency synchronization. A hard timeout can interrupt table cleanup.
+Local `poe test`, `poe test-e2e`, and direct `pytest` invocations all use the same
+request-level retry window and retain pytest's normal cancellation and teardown behavior.
+On the Ubuntu CI agents, the existing 25-minute timeout covers the entire E2E
+invocation, including dependency synchronization. It terminates the process group
+on expiry and may interrupt table cleanup.
 Concurrent pipeline runs still share backend capacity.
 The suites write separate JUnit reports under `test-results/`, published together.
 Python versions are provisioned with `uv python install`, rather than the hosted

@@ -4,6 +4,7 @@ import logging
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from io import IOBase
+from time import monotonic
 from typing import Awaitable, Callable, Optional, TypeVar, Union
 
 from aiohttp import ClientResponse
@@ -15,6 +16,7 @@ from azure.kusto.data.exceptions import KustoApiError, KustoNetworkError, KustoS
 
 _LOGGER = logging.getLogger(__name__)
 _MAX_TRANSIENT_ATTEMPTS = 5
+_THROTTLE_RETRY_WINDOW_SECONDS = 5 * 60
 _T = TypeVar("_T")
 
 
@@ -58,6 +60,7 @@ class _RequestRetry:
         )
         self._managed_streaming = request.request_headers.get("x-ms-client-request-id", "").startswith("KPC.executeManagedStreamingIngest;")
         self._transient_failures = 0
+        self._throttle_deadline = monotonic() + _THROTTLE_RETRY_WINDOW_SECONDS
         self._backoff = wait_random_exponential(multiplier=1, max=30)
 
     def should_retry(self, state: RetryCallState) -> bool:
@@ -85,7 +88,13 @@ class _RequestRetry:
     def stop(self, state: RetryCallState) -> bool:
         error = state.outcome.exception() if state.outcome is not None else None
         if isinstance(error, KustoThrottlingError):
-            # The E2E process timeout bounds retries for throttling.
+            if monotonic() + state.upcoming_sleep >= self._throttle_deadline:
+                _LOGGER.warning(
+                    "Stopping E2E Kusto request after %d attempts: next retry would exceed the %.0fs throttling retry window.",
+                    state.attempt_number,
+                    _THROTTLE_RETRY_WINDOW_SECONDS,
+                )
+                return True
             return False
         self._transient_failures += 1
         return self._transient_failures >= _MAX_TRANSIENT_ATTEMPTS
