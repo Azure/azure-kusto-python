@@ -129,12 +129,12 @@ and test/documentation artifacts.
 Azure matrix jobs run in parallel, with up to five jobs at a time.
 Each trusted job runs unit tests with eight pytest workers, followed by E2E tests
 with eight workers, allowing up to 40 E2E workers per pipeline run.
-E2E-only pytest fixtures retry individual Kusto requests up to five attempts with
-randomized exponential backoff capped at 30 seconds, honoring a longer
-`Retry-After` delay when supplied. Throttled requests are retried only when their
-bodies can be replayed; other transient HTTP and network failures are retried
-only for queries and read-only management commands. Ambiguous ingestion failures,
-permanent errors, and failed assertions are not retried.
+E2E-only pytest fixtures retry throttled Kusto requests with randomized exponential
+backoff capped at 30 seconds, honoring a longer `Retry-After` delay when supplied.
+Throttled requests are retried only when their bodies can be replayed, without
+consuming the retry-attempt budget. Other transient HTTP and network failures
+are limited to five attempts, only for queries and read-only management commands.
+Ambiguous ingestion failures, permanent errors, and failed assertions are not retried.
 These fixtures also cover E2E class setup but do not change unit tests or the
 SDK's production behavior. Existing higher-level SDK retry and fallback policies
 remain in effect.

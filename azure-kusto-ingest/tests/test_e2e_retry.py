@@ -1,5 +1,6 @@
 # Copyright (c) Microsoft Corporation.
 # Licensed under the MIT License
+import asyncio
 from datetime import datetime, timedelta, timezone
 from email.utils import format_datetime
 from io import BytesIO
@@ -53,7 +54,7 @@ def test_retry_transient_query(status, caplog):
     assert retry_request(make_request(), operation) == "ok"
 
     assert operation.call_count == 2
-    assert "attempt 2/5" in caplog.text
+    assert "attempt 2 in" in caplog.text
 
 
 @pytest.mark.asyncio
@@ -80,15 +81,59 @@ async def test_async_client_throttling_response_respects_retry_after(retry_sleep
 
 
 def test_retry_exhaustion_preserves_failure_and_exponential_delays(retry_sleeps):
-    error = make_error(429)
+    error = make_error(503)
     operation = Mock(side_effect=error)
     with patch("random.uniform", side_effect=lambda low, high: high):
-        with pytest.raises(KustoThrottlingError) as raised:
+        with pytest.raises(KustoServiceError) as raised:
             retry_request(make_request(), operation)
 
     assert raised.value is error
     assert operation.call_count == 5
     assert [call.args[0] for call in retry_sleeps[0].call_args_list] == [1, 2, 4, 8]
+
+
+@pytest.mark.parametrize("query", ["table | count", ".ingest inline into table t <| 1"])
+def test_throttling_retries_beyond_transient_attempt_limit(query, retry_sleeps):
+    operation = Mock(side_effect=[make_error(429)] * 7 + ["ok"])
+
+    with patch("random.uniform", side_effect=lambda low, high: high):
+        assert retry_request(make_request(query), operation) == "ok"
+
+    assert operation.call_count == 8
+    assert [call.args[0] for call in retry_sleeps[0].call_args_list] == [1, 2, 4, 8, 16, 30, 30]
+
+
+@pytest.mark.asyncio
+async def test_throttling_retries_beyond_transient_attempt_limit_async(retry_sleeps):
+    operation = AsyncMock(side_effect=[make_error(429)] * 7 + ["ok"])
+
+    with patch("random.uniform", side_effect=lambda low, high: high):
+        assert await retry_request_async(make_request(".ingest inline into table t <| 1"), operation) == "ok"
+
+    assert operation.await_count == 8
+    assert [call.args[0] for call in retry_sleeps[1].await_args_list] == [1, 2, 4, 8, 16, 30, 30]
+
+
+@pytest.mark.parametrize("status", [400, 403, 503])
+def test_failure_after_throttling_preserves_retry_policy(status):
+    error = make_error(status)
+    operation = Mock(side_effect=[make_error(429)] * 7 + [error] * 5)
+
+    with pytest.raises(KustoServiceError) as raised:
+        retry_request(make_request(), operation)
+
+    assert raised.value is error
+    assert operation.call_count == 7 + (5 if status == 503 else 1)
+
+
+@pytest.mark.asyncio
+async def test_cancellation_after_throttling_is_not_retried():
+    operation = AsyncMock(side_effect=[make_error(429)] * 7 + [asyncio.CancelledError()])
+
+    with pytest.raises(asyncio.CancelledError):
+        await retry_request_async(make_request(), operation)
+
+    assert operation.await_count == 8
 
 
 @pytest.mark.parametrize("status", [400, 401, 403])
