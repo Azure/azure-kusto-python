@@ -5,4 +5,4 @@ azure-monitor-opentelemetry-exporter~=1.0.0b7
 
 inflection~=0.5.1
 opentelemetry-sdk>=1.45.2
-tqdm~=4.64.0
+tqdm~=4.67.1
