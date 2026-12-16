@@ -8,7 +8,7 @@ dependencies = [
     "quick-start",
 ]
 readme = "README.md"
-requires-python = ">= 3.9"
+requires-python = ">= 3.9.2"
 
 [[project.authors]]
 name = "Microsoft Corporation"
@@ -16,9 +16,9 @@ email = "kustalk@microsoft.com"
 
 [dependency-groups]
 dev = [
-    "pytest>=8.4.1",
+    "pytest>=8.4.2",
     "pytest-xdist[psutil]>=3.8.0",
-    "pytest-asyncio>=1.1.0",
+    "pytest-asyncio>=1.2.0",
     "responses>=0.25.8",
     "aioresponses>=0.7.8",
     "asgiref>=3.9.1",
