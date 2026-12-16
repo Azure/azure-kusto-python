@@ -1,10 +1,11 @@
 """Tests for KustoClient."""
 
 import json
+from datetime import timedelta
 from unittest.mock import patch
 
 import pytest
-from aiohttp import ClientResponse
+from aiohttp import ClientResponse, ClientTimeout
 
 from azure.kusto.data import KustoConnectionStringBuilder
 from azure.kusto.data._decorators import aio_documented_by
@@ -19,6 +20,8 @@ from aioresponses import aioresponses, CallbackResult
 
 @aio_documented_by(KustoClientTestsSync)
 class TestKustoClient(KustoClientTestsMixin):
+    _mock_response: type[ClientResponse] = ClientResponse
+
     @aio_documented_by(KustoClientTestsSync.test_no_redirects)
     @pytest.mark.asyncio
     async def test_no_redirects(self, redirect_server: tuple[str, int, list[str]]) -> None:
@@ -31,10 +34,13 @@ class TestKustoClient(KustoClientTestsMixin):
             assert error.value.http_response.status == code
         assert requests_seen == ["/v2/rest/query"]
 
-    @staticmethod
-    def _mock_callback(url, **kwargs):
+    @pytest.fixture(autouse=True)
+    def _set_mock_response(self, aiohttp_mock_response: type[ClientResponse]):
+        self._mock_response = aiohttp_mock_response
+
+    def _mock_callback(self, url, **kwargs):
         body = json.dumps(mocked_requests_post(str(url), **kwargs).json())
-        return CallbackResult(status=200, body=body)
+        return CallbackResult(status=200, body=body, response_class=self._mock_response)
 
     def _mock_query(self, aioresponses_mock):
         url = "{host}/v2/rest/query".format(host=self.HOST)
@@ -67,6 +73,18 @@ class TestKustoClient(KustoClientTestsMixin):
             first_request = next(iter(aioresponses_mock.requests.values()))
             self._assert_client_request_id(first_request[0].kwargs)
         self._assert_sanity_query_response(response)
+
+    @pytest.mark.asyncio
+    async def test_query_timeout(self):
+        properties = ClientRequestProperties()
+        properties.set_option(ClientRequestProperties.request_timeout_option_name, timedelta(seconds=12))
+        with aioresponses() as aioresponses_mock:
+            self._mock_query(aioresponses_mock)
+            async with KustoClient(self.HOST) as client:
+                await client.execute_query("PythonTest", "Deft", properties=properties)
+
+            request = next(iter(aioresponses_mock.requests.values()))[0]
+            assert request.kwargs["timeout"] == ClientTimeout(total=42)
 
     @pytest.mark.asyncio
     async def test_raise_network(self):

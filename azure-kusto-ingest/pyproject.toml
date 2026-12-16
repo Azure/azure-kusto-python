@@ -12,16 +12,16 @@ dependencies = [
     "tenacity>=9.1.2",
 ]
 readme = "README.rst"
-requires-python = ">= 3.9"
+requires-python = ">= 3.10"
 license = "MIT"
 keywords = ["azure", "kusto", "ingest", "data", "analytics", "azure-data-explorer", "adx", "kql", "eventhouse", "fabric", "real-time-intelligence"]
 classifiers = [
     "Programming Language :: Python",
-    "Programming Language :: Python :: 3.9",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
     "License :: OSI Approved :: MIT License",
 ]
 urls = { "Repository" = "https://github.com/Azure/azure-kusto-python" }

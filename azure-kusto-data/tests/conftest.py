@@ -28,6 +28,8 @@ def redirect_server(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPa
             self._respond()
 
         def do_POST(self) -> None:
+            # Closing the connection with an unread request body can reset it before the client reads the redirect.
+            self.rfile.read(int(self.headers.get("Content-Length", "0")))
             self._respond()
 
         def _respond(self) -> None:
