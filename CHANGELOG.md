@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Documented Microsoft Fabric Eventhouse support in the README, package descriptions and keywords.
 - Allow newer Azure Storage Blob and Queue 12.x SDKs while retaining Storage API `2025-07-05` for Kusto-managed ingestion and status storage. Minimum SDK versions remain Blob `12.26.0` and Queue `12.13.0`; caller-owned blob access is unchanged.
 - Updated Python 3.9-compatible HTTP, OpenTelemetry, and test dependencies, with compatible HTTP minimums enforced in the published data SDK.
+- The data SDK now requires `urllib3>=2.6.3`: urllib3 1.x and Python builds using OpenSSL older than 1.1.1 are no longer supported. On Python 3.9, this conflicts with boto3/botocore's `urllib3<1.27` requirement.
 - Updated the locked cryptography dependency without adding a published cryptography constraint or changing the SDK's Python minimum. Some security fixes in newer dependency releases are not included.
 - Aligned standalone quick-start tracing and tqdm requirements with the workspace.
 
