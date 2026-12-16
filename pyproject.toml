@@ -8,7 +8,7 @@ dependencies = [
     "quick-start",
 ]
 readme = "README.md"
-requires-python = ">= 3.9.2"
+requires-python = ">= 3.9"
 
 [[project.authors]]
 name = "Microsoft Corporation"
