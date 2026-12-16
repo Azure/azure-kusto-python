@@ -3,10 +3,6 @@
 
 name: release
 permissions:
-  checks: write
-  pull-requests: write
-  packages: write
-  deployments: write
   contents: write
   id-token: write
 
@@ -33,7 +29,7 @@ jobs:
       with:
         packages-dir: dist
     - name: Release
-      uses: docker://antonyurchenko/git-release:latest
+      uses: docker://antonyurchenko/git-release@sha256:71289f84eee8ff122c45b84a43bc976d2be01b179649698e5a9b6f4073cfdb08 # v7.0.0
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       with:

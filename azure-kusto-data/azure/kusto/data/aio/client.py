@@ -100,9 +100,7 @@ class KustoClient(_KustoClientBase):
         database = self._get_database_or_default(database)
 
         stream_format = stream_format.kusto_value if isinstance(stream_format, DataFormat) else DataFormat[stream_format.upper()].kusto_value
-        endpoint = self._streaming_ingest_endpoint + database + "/" + table + "?streamFormat=" + stream_format
-        if mapping_name is not None:
-            endpoint = endpoint + "&mappingName=" + mapping_name
+        endpoint = self._get_streaming_ingest_endpoint(database, table, stream_format, mapping_name)
 
         if blob_url:
             endpoint += "&sourceKind=uri"
