@@ -2053,7 +2053,7 @@ requires-dist = [
     { name = "azure-core-tracing-opentelemetry", specifier = "~=1.0.0b12" },
     { name = "azure-kusto-data", specifier = ">=7.0.0", editable = "azure-kusto-data" },
     { name = "azure-kusto-ingest", specifier = ">=7.0.0", editable = "azure-kusto-ingest" },
-    { name = "azure-monitor-opentelemetry-exporter", specifier = "~=1.0.0b41" },
+    { name = "azure-monitor-opentelemetry-exporter", specifier = ">=1.0.0b58" },
     { name = "inflection", specifier = "~=0.5.1" },
     { name = "opentelemetry-sdk", specifier = ">=1.45.2" },
     { name = "tqdm", specifier = "~=4.67.1" },
