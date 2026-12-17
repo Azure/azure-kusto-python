@@ -6,9 +6,9 @@ dependencies = [
     "azure-kusto-data",
     "azure-kusto-ingest",
     "azure-core-tracing-opentelemetry ~= 1.0.0b12",
-    "azure-monitor-opentelemetry-exporter ~= 1.0.0b41",
+    "azure-monitor-opentelemetry-exporter ~= 1.0.0b53",
     "inflection ~= 0.5.1",
-    "opentelemetry-sdk ~= 1.36.0",
+    "opentelemetry-sdk ~= 1.40.0",
     "tqdm ~= 4.67.1",
 ]
 readme = "README.md"
