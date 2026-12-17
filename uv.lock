@@ -411,6 +411,7 @@ dependencies = [
     { name = "azure-kusto-data" },
     { name = "azure-storage-blob" },
     { name = "azure-storage-queue" },
+    { name = "cryptography" },
     { name = "tenacity" },
 ]
 
@@ -425,6 +426,7 @@ requires-dist = [
     { name = "azure-kusto-data", specifier = ">=7.0.0", editable = "azure-kusto-data" },
     { name = "azure-storage-blob", specifier = ">=12.26.0,<13" },
     { name = "azure-storage-queue", specifier = ">=12.13.0,<13" },
+    { name = "cryptography", specifier = ">=50.0.0" },
     { name = "pandas", marker = "extra == 'pandas'", specifier = ">=2.3.1" },
     { name = "tenacity", specifier = ">=9.1.2" },
 ]
