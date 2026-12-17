@@ -1,6 +1,6 @@
 [project]
 name = "azure-kusto-data"
-version = "6.0.7"
+version = "7.0.0"
 description = "Kusto Data Client: query Azure Data Explorer and Microsoft Fabric Eventhouse with KQL"
 authors = [
     { name = "Microsoft Corporation", email = "kustalk@microsoft.com" },
@@ -12,7 +12,7 @@ urls = { "Repository" = "https://github.com/Azure/azure-kusto-python" }
 dependencies = [
     "python-dateutil>=2.9.0",
     "requests>=2.33.0",
-    "urllib3>=2.8.0",
+    "urllib3>=2.8.1",
     "cryptography>=50.0.0", # azure-identity and msal allow older, vulnerable versions.
     "azure-identity>=1.25.3,<2",
     "msal>=1.35.1,<2",

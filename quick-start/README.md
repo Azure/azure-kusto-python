@@ -32,6 +32,9 @@ You can use it as a baseline to write your own first kusto client application, a
 1. Run `python -m pip install -r requirements.txt`. If upgrading, append ` --upgrade`.
 1. Run `python sample_app.py`.
 
+Before the required SDK versions are available on PyPI, use a Git checkout and run
+`uv run --locked python sample_app.py` from the `quick-start` directory to use the workspace SDKs.
+
 #### Troubleshooting
 
 * If you are having trouble running the script from your IDE, first check if the script runs from the command line, then consult the troubleshooting references of your IDE.

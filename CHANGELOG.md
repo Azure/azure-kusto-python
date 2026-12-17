@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
-- Raised the minimum Python version to 3.10 and added Python 3.14 support.
+- \[BREAKING\] Raised the minimum Python version to 3.10 and added Python 3.14 support. The required `cryptography` releases no longer support 32-bit Windows or Intel macOS.
 - Documented Microsoft Fabric Eventhouse support in the README, package descriptions and keywords.
 - Allow newer Azure Storage Blob and Queue 12.x SDKs while retaining Storage API `2025-07-05` for Kusto-managed ingestion and status storage. Minimum SDK versions remain Blob `12.26.0` and Queue `12.13.0`; caller-owned blob access is unchanged.
 
@@ -17,7 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 - Updated aiohttp, cryptography, OpenTelemetry, pytest, requests, tqdm, and urllib3 to patched versions.
-- Require azure-kusto-data 6.0.7 or later when upgrading azure-kusto-ingest so the patched dependencies are installed.
+- Require azure-kusto-data 7.0.0 or later when upgrading azure-kusto-ingest so the patched dependencies are installed.
 
 ## [6.0.6] - 2026-11-26
 
