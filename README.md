@@ -32,9 +32,8 @@ Download a zip of the code via GitHub or PyPi. Then follow the same instructions
 * [_Pandas_](http://pandas.pydata.org/) - Package provides extra functionality for use with pandas. Since these are optional dependencies, install with pandas:
     * `pip install azure-kusto-data[pandas]`
     * `pip install azure-kusto-ingest[pandas]`
-* [_aio_](http://pandas.pydata.org/) - Package provides async interfaces.
-    * `pip install azure-kusto-data[aio]`
-    * `pip install azure-kusto-ingest[aio]`
+* **Async data client** - To use the async client in `azure-kusto-data`:
+    * `pip install "azure-kusto-data[aio]"`
 
 ## Minimum Requirements
 * Python 3.10 or later starting with `azure-kusto-data` and `azure-kusto-ingest` 7.0.0. The CI matrix covers CPython 3.10 through 3.14.

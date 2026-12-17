@@ -355,9 +355,6 @@ dependencies = [
 ]
 
 [package.optional-dependencies]
-aio = [
-    { name = "azure-kusto-data", extra = ["aio"] },
-]
 pandas = [
     { name = "pandas" },
 ]
@@ -365,7 +362,6 @@ pandas = [
 [package.metadata]
 requires-dist = [
     { name = "azure-kusto-data", editable = "azure-kusto-data" },
-    { name = "azure-kusto-data", extras = ["aio"], marker = "extra == 'aio'", editable = "azure-kusto-data" },
     { name = "azure-storage-blob", specifier = ">=12.26.0,<13" },
     { name = "azure-storage-queue", specifier = ">=12.13.0,<13" },
     { name = "pandas", marker = "extra == 'pandas'", specifier = ">=2.3.1" },
