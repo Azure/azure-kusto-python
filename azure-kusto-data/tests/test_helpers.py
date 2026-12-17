@@ -139,6 +139,7 @@ def test_datetime_parsing():
     )
 
     result = parse_datetime(df, "mixed")
+    assert result.dtype == pandas.DatetimeTZDtype(unit="ns", tz="UTC")
     assert str(result[0]) == "2023-12-12 01:59:59.352000+00:00"
     assert str(result[1]) == "2023-12-12 01:54:44+00:00"
 

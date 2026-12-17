@@ -123,4 +123,8 @@ def retry_request(request: ExecuteRequestParams, operation: Callable[[], _T]) ->
 
 async def retry_request_async(request: ExecuteRequestParams, operation: Callable[[], Awaitable[_T]]) -> _T:
     policy = _RequestRetry(request)
-    return await AsyncRetrying(stop=policy.stop, retry=policy.should_retry, wait=policy.wait, before_sleep=policy.before_sleep, reraise=True)(operation)
+
+    async def invoke() -> _T:
+        return await operation()
+
+    return await AsyncRetrying(stop=policy.stop, retry=policy.should_retry, wait=policy.wait, before_sleep=policy.before_sleep, reraise=True)(invoke)
