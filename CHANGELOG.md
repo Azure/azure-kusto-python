@@ -5,18 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
-
-### Changed
-- Documented Microsoft Fabric Eventhouse support in the README, package descriptions and keywords.
-- Allow newer Azure Storage Blob and Queue 12.x SDKs while retaining Storage API `2025-07-05` for Kusto-managed ingestion and status storage. Minimum SDK versions remain Blob `12.26.0` and Queue `12.13.0`; caller-owned blob access is unchanged.
-- Updated Python 3.9-compatible HTTP, OpenTelemetry, and test dependencies, with compatible HTTP minimums enforced in the published data SDK.
-- The data SDK now requires `urllib3>=2.6.3`: urllib3 1.x and Python builds using OpenSSL older than 1.1.1 are no longer supported. On Python 3.9, this conflicts with boto3/botocore's `urllib3<1.27` requirement.
-- Updated the locked cryptography dependency without adding a published cryptography constraint or changing the SDK's Python minimum. Some security fixes in newer dependency releases are not included.
-- Aligned standalone quick-start tracing and tqdm requirements with the workspace.
+## [6.0.7] - 2026-12-17
 
 ### Added
-- Added an error handling guide to the README.
+- Added Microsoft Fabric Eventhouse information and an error handling guide to the README.
+
+### Changed
+- Allow newer Azure Storage Blob and Queue 12.x SDKs while retaining Storage API `2025-07-05` for Kusto-managed ingestion and status storage. Minimum SDK versions remain Blob `12.26.0` and Queue `12.13.0`; caller-owned blob access is unchanged.
+- Aligned the standalone quick-start tracing and `tqdm` requirements with the workspace.
+
+### Fixed
+- URL-encoded the database and table names used by streaming ingestion.
+
+### Security
+- Updated HTTP, OpenTelemetry, and test dependencies without raising the SDK's Python 3.9 minimum. The data SDK now requires `urllib3>=2.6.3`, which requires OpenSSL 1.1.1 or later and conflicts with versions of boto3/botocore that require `urllib3<1.27` on Python 3.9.
+- Updated the locked `cryptography` dependency without adding a constraint to the published SDK. Fixes that require newer dependency releases are not included in this release.
 
 ## [6.0.6] - 2026-11-26
 
