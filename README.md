@@ -47,7 +47,7 @@ Upgrade to a supported Python version before installing Kusto SDK 7.0.0 or later
 
 ### 32-bit Windows
 
-Version 7.0.0 still permits installing the base packages and the `aio` extra on 32-bit CPython. To select the last compatible `cryptography` wheel instead of attempting a source build, use:
+Version 7.0.0 still permits installing the base packages and `azure-kusto-data[aio]` on 32-bit CPython. To select the last compatible `cryptography` wheel instead of attempting a source build, use:
 
 ```bash
 python -m pip install --only-binary=cryptography "azure-kusto-data==7.0.0" "azure-kusto-ingest==7.0.0"

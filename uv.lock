@@ -303,7 +303,7 @@ wheels = [
 
 [[package]]
 name = "azure-kusto-data"
-version = "6.0.7"
+version = "7.0.0"
 source = { editable = "azure-kusto-data" }
 dependencies = [
     { name = "azure-core" },
@@ -345,7 +345,7 @@ provides-extras = ["pandas", "aio"]
 
 [[package]]
 name = "azure-kusto-ingest"
-version = "6.0.7"
+version = "7.0.0"
 source = { editable = "azure-kusto-ingest" }
 dependencies = [
     { name = "azure-kusto-data" },
@@ -361,7 +361,7 @@ pandas = [
 
 [package.metadata]
 requires-dist = [
-    { name = "azure-kusto-data", editable = "azure-kusto-data" },
+    { name = "azure-kusto-data", specifier = ">=7.0.0", editable = "azure-kusto-data" },
     { name = "azure-storage-blob", specifier = ">=12.26.0,<13" },
     { name = "azure-storage-queue", specifier = ">=12.13.0,<13" },
     { name = "pandas", marker = "extra == 'pandas'", specifier = ">=2.3.1" },
@@ -371,7 +371,7 @@ provides-extras = ["pandas", "aio"]
 
 [[package]]
 name = "azure-kusto-python"
-version = "6.0.7"
+version = "7.0.0"
 source = { virtual = "." }
 dependencies = [
     { name = "azure-kusto-data" },
@@ -1892,7 +1892,7 @@ wheels = [
 
 [[package]]
 name = "quick-start"
-version = "6.0.7"
+version = "7.0.0"
 source = { virtual = "quick-start" }
 dependencies = [
     { name = "azure-core-tracing-opentelemetry" },
@@ -1907,8 +1907,8 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "azure-core-tracing-opentelemetry", specifier = "~=1.0.0b12" },
-    { name = "azure-kusto-data", editable = "azure-kusto-data" },
-    { name = "azure-kusto-ingest", editable = "azure-kusto-ingest" },
+    { name = "azure-kusto-data", specifier = ">=7.0.0", editable = "azure-kusto-data" },
+    { name = "azure-kusto-ingest", specifier = ">=7.0.0", editable = "azure-kusto-ingest" },
     { name = "azure-monitor-opentelemetry-exporter", specifier = ">=1.0.0b58" },
     { name = "inflection", specifier = "~=0.5.1" },
     { name = "opentelemetry-sdk", specifier = ">=1.45.2" },
