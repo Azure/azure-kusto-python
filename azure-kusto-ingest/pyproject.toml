@@ -6,6 +6,7 @@ authors = [
     { name = "Microsoft Corporation", email = "kustalk@microsoft.com" },
 ]
 dependencies = [
+    # The 7.0.0 release PR must raise this minimum with the workspace version bump so ingest upgrades also get the data fixes.
     "azure-kusto-data",
     "azure-storage-blob>=12.26.0,<13",
     "azure-storage-queue>=12.13.0,<13",
