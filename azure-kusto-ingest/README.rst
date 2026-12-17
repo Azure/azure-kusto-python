@@ -21,7 +21,9 @@ Overview
 --------
 
 *Kusto Python Ingest Client* Library provides the capability to ingest data into Kusto clusters using Python.
-It is Python 3.x compatible and supports data types through familiar Python DB API interface.
+Starting with version 7.0.0, it requires Python 3.10 or later.
+See `the Python 3.9 migration notes <https://github.com/Azure/azure-kusto-python#upgrading-from-python-39>`_.
+It supports data types through familiar Python DB API interface.
 
 It's possible to use the library, for instance, from `Jupyter Notebooks <http://jupyter.org/>`_ which are attached to Spark clusters,
 including, but not exclusively, `Azure Databricks <https://azure.microsoft.com/en-us/services/databricks>`_ instances.

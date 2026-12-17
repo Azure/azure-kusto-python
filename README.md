@@ -37,8 +37,24 @@ Download a zip of the code via GitHub or PyPi. Then follow the same instructions
     * `pip install azure-kusto-ingest[aio]`
 
 ## Minimum Requirements
-* Python 3.9 and above
+* Python 3.10 or later starting with `azure-kusto-data` and `azure-kusto-ingest` 7.0.0. The CI matrix covers CPython 3.10 through 3.14.
 * See `pyproject.toml` files for dependencies
+
+### Upgrading from Python 3.9
+
+[CPython 3.9 reached end of life on October 31, 2025](https://www.python.org/downloads/release/python-390/) and no longer receives security updates.
+The [Azure SDK for Python support policy](https://github.com/Azure/azure-sdk-for-python/blob/main/doc/python_version_support_policy.md#end-of-life-versions) ended support for Python 3.9 on April 30, 2026.
+Upgrade to a supported Python version before installing Kusto SDK 7.0.0 or later. Version 6.0.7 is the last Kusto SDK release that accepts Python 3.9, not a supported way to stay on it.
+
+### 32-bit Windows
+
+Version 7.0.0 still permits installing the base packages and the `aio` extra on 32-bit CPython. To select the last compatible `cryptography` wheel instead of attempting a source build, use:
+
+```bash
+python -m pip install --only-binary=cryptography "azure-kusto-data==7.0.0" "azure-kusto-ingest==7.0.0"
+```
+
+The optional `pandas` extra has no compatible upstream wheel on 32-bit Windows. The last 32-bit Windows `cryptography` wheel is [48.0.1](https://pypi.org/project/cryptography/48.0.1/#files); [49.0.0 dropped 32-bit Windows support](https://cryptography.io/en/49.0.0/changelog/#v49-0-0). Move to 64-bit Python to use newer releases with additional security fixes.
 
 ## Authentication methods:
 
