@@ -30,7 +30,9 @@ urls = { "Repository" = "https://github.com/Azure/azure-kusto-python" }
 pandas = [
     "pandas>=2.3.1",
 ]
-aio = []
+aio = [
+    "azure-kusto-data[aio]>=7.0.0",
+]
 
 [tool.uv]
 package = true

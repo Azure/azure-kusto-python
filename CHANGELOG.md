@@ -16,8 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added an error handling guide to the README.
 
 ### Security
-- Updated aiohttp, cryptography, OpenTelemetry, pytest, requests, tqdm, and urllib3 to patched versions.
-- Require azure-kusto-data 7.0.0 or later when upgrading azure-kusto-ingest so the patched dependencies are installed.
+- Updated aiohttp, certifi, cryptography, OpenTelemetry, pytest, requests, tqdm, and urllib3 to patched versions.
+- Require azure-kusto-data 7.0.0 or later when upgrading azure-kusto-ingest, including the patched async dependencies when installing the `aio` extra.
 
 ## [6.0.6] - 2026-11-26
 

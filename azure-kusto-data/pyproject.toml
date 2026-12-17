@@ -12,6 +12,7 @@ urls = { "Repository" = "https://github.com/Azure/azure-kusto-python" }
 dependencies = [
     "python-dateutil>=2.9.0",
     "requests>=2.33.0",
+    "certifi>=2026.10.19",
     "urllib3>=2.8.1",
     "cryptography>=50.0.0", # azure-identity and msal allow older, vulnerable versions.
     "azure-identity>=1.25.3,<2",
