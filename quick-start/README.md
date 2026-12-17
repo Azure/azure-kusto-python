@@ -12,6 +12,8 @@ You can use it as a baseline to write your own first kusto client application, a
 
 1. Set up Python 3.10 or later on your machine. For instructions, consult a Python environment setup tutorial, like [this](https://www.tutorialspoint.com/python/python_environment.htm).
 
+On Windows, use standard (non-free-threaded) CPython for this sample. Its Azure Monitor exporter depends on `pywin32`, which does not provide free-threaded wheels.
+
 ### Retrieving the app from GitHub
 
 1. Download the app files from this GitHub repo.
@@ -33,7 +35,7 @@ You can use it as a baseline to write your own first kusto client application, a
 1. Run `python sample_app.py`.
 
 Before the required SDK versions are available on PyPI, use a Git checkout and run
-`uv run --locked python sample_app.py` from the `quick-start` directory to use the workspace SDKs.
+`uv run --locked --python 3.14 python sample_app.py` from the `quick-start` directory to use the workspace SDKs with standard CPython 3.14.
 
 #### Troubleshooting
 
