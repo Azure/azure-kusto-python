@@ -1,12 +1,12 @@
 [project]
 name = "azure-kusto-ingest"
-version = "6.0.6"
+version = "6.0.7"
 description = "Kusto Ingest Client: ingest data into Azure Data Explorer and Microsoft Fabric Eventhouse"
 authors = [
     { name = "Microsoft Corporation", email = "kustalk@microsoft.com" },
 ]
 dependencies = [
-    "azure-kusto-data",
+    "azure-kusto-data>=6.0.7",
     "azure-storage-blob>=12.26.0,<13",
     "azure-storage-queue>=12.13.0,<13",
     "tenacity>=9.1.2",
