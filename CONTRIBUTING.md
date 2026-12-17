@@ -123,7 +123,7 @@ poe test-e2e
 
 ### Continuous integration
 
-The [Azure pipeline](.azuredevops/build.yml) uses the Python 3.9-3.13 matrix,
+The [Azure pipeline](.azuredevops/build.yml) uses the Python 3.10-3.14 matrix,
 uv dependency caching, formatting, linting, optional type checking,
 and test/documentation artifacts.
 Azure matrix jobs run in parallel, with up to five jobs at a time.
@@ -151,8 +151,7 @@ on expiry and may interrupt table cleanup.
 Concurrent pipeline runs still share backend capacity.
 The suites write separate JUnit reports under `test-results/`, published together.
 Python versions are provisioned with `uv python install`, rather than the hosted
-agent's Python tool cache, so Python 3.9 does not depend on an Ubuntu-specific
-package in the GitHub Actions Python registry.
+agent's Python tool cache.
 The GitHub Actions build workflow has been removed, including its suggested-change PR reviews
 and GitHub Pages deployment. The Azure documentation artifact alone does not deploy the site.
 

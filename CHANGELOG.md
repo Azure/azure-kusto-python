@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- Added CPython 3.14 to the supported versions and the end-to-end test matrix.
+
+### Changed
+- **Breaking in 7.0.0:** `azure-kusto-data` and `azure-kusto-ingest` now require Python 3.10 or later. [CPython 3.9 reached end of life on October 31, 2025](https://www.python.org/downloads/release/python-390/), and the [Azure SDK for Python support policy](https://github.com/Azure/azure-sdk-for-python/blob/main/doc/python_version_support_policy.md#end-of-life-versions) ended support on April 30, 2026. Upgrade Python before upgrading the SDK; 6.0.7 is the last release that accepts Python 3.9.
+
+### Security
+- Raised the patched minimums for aiohttp, certifi, cryptography, requests, urllib3, OpenTelemetry (quick-start), and pytest (development).
+- 7.0.0 can still use `cryptography` 48.0.1 wheels on 32-bit Windows. Fixes that require newer `cryptography` releases are not available on that platform. See [32-bit Windows installation](README.md#32-bit-windows).
+
 ## [6.0.7] - 2026-12-17
 
 ### Added

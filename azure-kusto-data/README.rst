@@ -27,7 +27,9 @@ Overview
 
 
 *Kusto Python Client* Library provides the capability to query Kusto clusters using Python.
-It is Python 3.x compatible and supports
+Starting with version 7.0.0, it requires Python 3.10 or later.
+See `the Python 3.9 migration notes <https://github.com/Azure/azure-kusto-python#upgrading-from-python-39>`_.
+It supports
 all data types through familiar Python DB API interface.
 
 It's possible to use the library, for instance, from `Jupyter Notebooks

@@ -1,13 +1,26 @@
 # Copyright (c) Microsoft Corporation.
 # Licensed under the MIT License
 from typing import Iterator, Optional
+from unittest.mock import Mock
 
 import pytest
+from aiohttp import ClientResponse
+from aiohttp.abc import AbstractStreamWriter
 
 from azure.kusto.data import ClientRequestProperties, KustoClient
 from azure.kusto.data.aio import KustoClient as AsyncKustoClient
 from azure.kusto.data.client_base import ExecuteRequestParams
 from e2e_retry import retry_request, retry_request_async
+
+
+@pytest.fixture
+def aiohttp_mock_response() -> type[ClientResponse]:
+    # aioresponses does not supply the stream writer required by aiohttp 3.14.
+    class MockClientResponse(ClientResponse):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, stream_writer=Mock(spec=AbstractStreamWriter), **kwargs)
+
+    return MockClientResponse
 
 
 @pytest.fixture(scope="module", autouse=True)

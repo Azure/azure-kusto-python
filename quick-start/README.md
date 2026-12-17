@@ -10,7 +10,7 @@ You can use it as a baseline to write your own first kusto client application, a
 
 ### Prerequisites
 
-1. Set up Python version 3.8 or higher on your machine. For instructions, consult a Python environment setup tutorial, like [this](https://www.tutorialspoint.com/python/python_environment.htm).
+1. Set up [Python 3.10 or later](https://www.python.org/downloads/). On Windows use standard (non-free-threaded) CPython: the Azure Monitor exporter depends on `pywin32`, which does not publish free-threaded wheels.
 
 ### Retrieving the app from GitHub
 

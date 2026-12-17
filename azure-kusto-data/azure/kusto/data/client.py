@@ -75,9 +75,7 @@ class KustoClient(_KustoClientBase):
         # Create a session object for connection pooling
         self._session = requests.Session()
 
-        adapter = HTTPAdapterWithSocketOptions(
-            socket_options=(HTTPConnection.default_socket_options or []) + self.compose_socket_options(), pool_maxsize=self._max_pool_size
-        )
+        adapter = HTTPAdapterWithSocketOptions(socket_options=self._get_socket_options(), pool_maxsize=self._max_pool_size)
         self._session.mount("http://", adapter)
         self._session.mount("https://", adapter)
 
@@ -103,12 +101,17 @@ class KustoClient(_KustoClientBase):
         Set the number of HTTP retries to attempt
         """
         adapter = HTTPAdapterWithSocketOptions(
-            socket_options=(HTTPConnection.default_socket_options or []) + self.compose_socket_options(),
+            socket_options=self._get_socket_options(),
             pool_maxsize=self._max_pool_size,
             max_retries=max_retries,
         )
         self._session.mount("http://", adapter)
         self._session.mount("https://", adapter)
+
+    def _get_socket_options(self) -> List[Tuple[int, int, int]]:
+        # The type checker misreads urllib3's nested ClassVar and Final annotation.
+        defaults = cast(Optional[List[Tuple[int, int, int]]], HTTPConnection.default_socket_options)  # pyright: ignore[reportInvalidCast]
+        return (defaults or []) + self.compose_socket_options()
 
     @staticmethod
     def compose_socket_options() -> List[Tuple[int, int, int]]:

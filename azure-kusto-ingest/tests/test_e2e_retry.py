@@ -85,11 +85,15 @@ async def test_retry_transient_query_async(status):
 
 
 @pytest.mark.asyncio
-async def test_async_client_throttling_response_respects_retry_after(retry_sleeps):
+async def test_async_client_throttling_response_respects_retry_after(retry_sleeps, aiohttp_mock_response):
     endpoint = "https://dummy.kusto.windows.net/v1/rest/mgmt"
     with aioresponses() as responses:
-        responses.post(endpoint, status=429, payload={}, headers={"Retry-After": "60"})
-        responses.post(endpoint, payload={"Tables": [{"TableName": "Table_0", "Columns": [{"ColumnName": "TableName", "DataType": "String"}], "Rows": []}]})
+        responses.post(endpoint, status=429, payload={}, headers={"Retry-After": "60"}, response_class=aiohttp_mock_response)
+        responses.post(
+            endpoint,
+            payload={"Tables": [{"TableName": "Table_0", "Columns": [{"ColumnName": "TableName", "DataType": "String"}], "Rows": []}]},
+            response_class=aiohttp_mock_response,
+        )
         async with AsyncKustoClient("https://dummy.kusto.windows.net") as client:
             await retry_request_async(make_request(".show tables"), lambda: client.execute_mgmt("db", ".show tables"))
 
@@ -240,7 +244,11 @@ def test_managed_streaming_throttling_reaches_queued_fallback(monkeypatch):
         assert client.ingest_from_stream(BytesIO(b"1\n"), IngestionProperties(database="db", table="table")) is sentinel.queued_result
 
         queued_ingest.assert_called_once()
-        assert [call.request.headers["x-ms-client-request-id"].rsplit(";", 1)[1] for call in http.calls] == ["0", "1", "2"]
+        assert len(http.calls) == 3
+        for attempt, call in enumerate(http.calls):
+            request_id = call.request.headers["x-ms-client-request-id"]
+            assert isinstance(request_id, str)
+            assert request_id.endswith(f";{attempt}")
 
 
 @pytest.mark.parametrize("status", [400, 401, 403])
