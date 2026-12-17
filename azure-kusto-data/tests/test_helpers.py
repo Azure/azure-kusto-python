@@ -144,6 +144,26 @@ def test_datetime_parsing():
     assert str(result[1]) == "2023-12-12 01:54:44+00:00"
 
 
+def test_datetime_parsing_at_nanosecond_limits():
+    df = pandas.DataFrame(
+        {
+            "timestamp": [
+                "1677-09-21T00:12:43.145224Z",
+                "1677-09-21T00:12:43.145225Z",
+                "2262-04-11T23:47:16.854775Z",
+                "2262-04-11T23:47:16.854776Z",
+            ],
+        }
+    )
+    expected = pandas.Series(
+        [pandas.NaT, pandas.Timestamp("1677-09-21T00:12:43.145225Z"), pandas.Timestamp("2262-04-11T23:47:16.854775Z"), pandas.NaT],
+        dtype="datetime64[ns, UTC]",
+        name="timestamp",
+    )
+
+    pandas.testing.assert_series_equal(parse_datetime(df, "timestamp"), expected)
+
+
 def test_all_null_datetime_column():
     """Test dataframe_from_result_table with a column where all datetime values are null (pandas 3.0 regression)"""
     df = dataframe_from_result_table(
