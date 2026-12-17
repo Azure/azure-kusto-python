@@ -5,17 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [7.0.0] - 2026-12-17
 
 ### Added
-- Added CPython 3.14 to the supported versions and the end-to-end test matrix.
+- Added CPython 3.14 support. The SDK tests CPython 3.10, 3.11, 3.12, 3.13, and 3.14.
 
 ### Changed
-- **Breaking in 7.0.0:** `azure-kusto-data` and `azure-kusto-ingest` now require Python 3.10 or later. [CPython 3.9 reached end of life on October 31, 2025](https://www.python.org/downloads/release/python-390/), and the [Azure SDK for Python support policy](https://github.com/Azure/azure-sdk-for-python/blob/main/doc/python_version_support_policy.md#end-of-life-versions) ended support on April 30, 2026. Upgrade Python before upgrading the SDK; 6.0.7 is the last release that accepts Python 3.9.
+- **Breaking:** `azure-kusto-data` and `azure-kusto-ingest` require Python 3.10 or later. [CPython 3.9 reached end of life on October 31, 2025](https://www.python.org/downloads/release/python-390/) and no longer receives security updates. The [Azure SDK for Python support policy](https://github.com/Azure/azure-sdk-for-python/blob/main/doc/python_version_support_policy.md#end-of-life-versions) ended Python 3.9 support on April 30, 2026. Upgrade Python before upgrading the SDK. Version 6.0.7 is the last Kusto SDK release that accepts Python 3.9.
+- **32-bit Windows is not removed in 7.0.0.** The base packages and `azure-kusto-data[aio]` can still use `cryptography` 48.0.1 wheels. The optional `pandas` extra has no compatible 32-bit Windows wheel. See [32-bit Windows installation](README.md#32-bit-windows).
+- `azure-kusto-ingest` and the quick-start sample now require the 7.0.0 data SDK or later so upgrades pick up the new dependency minimums.
 
 ### Security
 - Raised the patched minimums for aiohttp, certifi, cryptography, requests, urllib3, OpenTelemetry (quick-start), and pytest (development).
-- 7.0.0 can still use `cryptography` 48.0.1 wheels on 32-bit Windows. Fixes that require newer `cryptography` releases are not available on that platform. See [32-bit Windows installation](README.md#32-bit-windows).
+- Security fixes that require `cryptography` versions newer than 48.0.1 are not available on 32-bit Windows. Upgrade to 64-bit Python to use the patched wheels.
 
 ## [6.0.7] - 2026-12-17
 

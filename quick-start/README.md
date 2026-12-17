@@ -32,6 +32,9 @@ You can use it as a baseline to write your own first kusto client application, a
 1. Run `python -m pip install -r requirements.txt`. If upgrading, append ` --upgrade`.
 1. Run `python sample_app.py`.
 
+If the required SDK versions are not yet on PyPI, run `uv run --locked --no-dev python sample_app.py` from the `quick-start` directory of a Git checkout to use the workspace SDKs.
+On 32-bit Windows with SDK 7.0.0, add `--only-binary=cryptography` to the pip command to select a compatible wheel.
+
 #### Troubleshooting
 
 * If you are having trouble running the script from your IDE, first check if the script runs from the command line, then consult the troubleshooting references of your IDE.

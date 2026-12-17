@@ -47,7 +47,9 @@ Upgrade to a supported Python version before installing Kusto SDK 7.0.0 or later
 
 ### 32-bit Windows
 
-Version 7.0.0 still permits installing the base packages and the `aio` extra on 32-bit CPython. To select the last compatible `cryptography` wheel instead of attempting a source build, use:
+Version 7.0.0 still permits installing the base packages and `azure-kusto-data[aio]` on standard 32-bit CPython. The wheel-based command below does not work on **free-threaded 32-bit CPython 3.13 (3.13t)**. `cryptography` 48.0.1 has no Windows x86 wheel for 3.13t, and its `abi3` wheels [are incompatible with that build](https://docs.python.org/3.13/howto/free-threading-extensions.html#limited-c-api-and-stable-abi). Use standard 32-bit CPython 3.13 instead.
+
+To select the last compatible `cryptography` wheel instead of attempting a source build, use:
 
 ```bash
 python -m pip install --only-binary=cryptography "azure-kusto-data==7.0.0" "azure-kusto-ingest==7.0.0"
