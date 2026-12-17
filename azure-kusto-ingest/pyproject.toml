@@ -1,15 +1,14 @@
 [project]
 name = "azure-kusto-ingest"
-version = "7.0.0"
+version = "7.1.0"
 description = "Kusto Ingest Client: ingest data into Azure Data Explorer and Microsoft Fabric Eventhouse"
 authors = [
     { name = "Microsoft Corporation", email = "kustalk@microsoft.com" },
 ]
 dependencies = [
-    "azure-kusto-data>=7.0.0",
+    "azure-kusto-data>=7.1.0",
     "azure-storage-blob>=12.26.0,<13",
     "azure-storage-queue>=12.13.0,<13",
-    "cryptography>=50.0.0", # Enforce the security floor with the 7.0.0 data SDK too.
     "tenacity>=9.1.2",
 ]
 readme = "README.rst"
