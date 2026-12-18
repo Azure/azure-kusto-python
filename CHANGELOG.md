@@ -5,19 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [7.1.0] - 2026-12-18
 
 ### Changed
-- Refreshed the lockfile to the latest dependency versions compatible with Python 3.10-3.14. The Python minimum remains 3.10.
+- Refreshed the lockfile to the latest dependency versions compatible with CPython 3.10 through 3.14. Both SDK packages still require Python 3.10 or later.
+- `azure-kusto-ingest` 7.1.0 requires `azure-kusto-data>=7.1.0` so an ingest-only upgrade also gets the new security dependency minimum.
 
 ### Removed
-- **Breaking platform change in 7.1.0:** `azure-kusto-data` and `azure-kusto-ingest` no longer support 32-bit Windows (x86) or Intel (x86_64) macOS Python. [Cryptography 49.0.0 dropped these platforms](https://cryptography.io/en/49.0.0/changelog/#v49-0-0), and the SDK needs 50.0.0 or later for security fixes. Move to x64 Python on Windows, native Apple Silicon Python on macOS, or another supported host before upgrading. See [platform migration](README.md#windows-x86-and-intel-macos).
+- **Breaking platform change:** `azure-kusto-data` and `azure-kusto-ingest` 7.1.0 no longer support 32-bit Windows (x86) or Intel (x86_64) macOS Python. [Cryptography 49.0.0 dropped these platforms](https://cryptography.io/en/49.0.0/changelog/#v49-0-0), and the SDK needs 50.0.0 or later for security fixes. Move to x64 Python on Windows, native Apple Silicon Python on macOS, or another supported host before upgrading. See [platform migration](README.md#windows-x86-and-intel-macos).
 
 ### Fixed
 - Preserved UTC nanosecond precision and conversion of out-of-range Kusto datetimes to `NaT` with pandas 3.
 
 ### Security
-- Required `cryptography>=50.0.0` to pick up fixes for the remaining Dependabot advisories; the lockfile resolves to a newer patched release. The last 32-bit Windows wheel, 48.0.1, does not include these fixes.
+- Required `cryptography>=50.0.0` for [CVE-2026-69247](https://github.com/advisories/GHSA-g6cj-pr64-35w5), [CVE-2026-69248](https://github.com/advisories/GHSA-m2h6-j472-rp4c), and [CVE-2026-69249](https://github.com/advisories/GHSA-jwv3-5hgf-82ww). The lockfile resolves to 51.0.1. The last 32-bit Windows wheel, 48.0.1, does not include these fixes.
 
 ## [7.0.0] - 2026-12-17
 

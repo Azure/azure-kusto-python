@@ -1,10 +1,10 @@
 [project]
 name = "quick-start"
-version = "7.0.0"
+version = "7.1.0"
 description = "Microsoft Azure Kusto Python SDK"
 dependencies = [
-    "azure-kusto-data>=7.0.0",
-    "azure-kusto-ingest>=7.0.0",
+    "azure-kusto-data>=7.1.0",
+    "azure-kusto-ingest>=7.1.0",
     "azure-core-tracing-opentelemetry ~= 1.0.0b12",
     "azure-monitor-opentelemetry-exporter>=1.0.0b58",
     "inflection>=0.5.1",
