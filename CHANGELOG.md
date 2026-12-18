@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+- Refreshed the lockfile to the latest dependency versions compatible with Python 3.10-3.14. The Python minimum remains 3.10.
+
+### Removed
+- **Breaking platform change in 7.1.0:** `azure-kusto-data` and `azure-kusto-ingest` no longer support 32-bit Windows (x86) or Intel (x86_64) macOS Python. [Cryptography 49.0.0 dropped these platforms](https://cryptography.io/en/49.0.0/changelog/#v49-0-0), and the SDK needs 50.0.0 or later for security fixes. Move to x64 Python on Windows, native Apple Silicon Python on macOS, or another supported host before upgrading. See [platform migration](README.md#windows-x86-and-intel-macos).
+
+### Fixed
+- Preserved UTC nanosecond precision and conversion of out-of-range Kusto datetimes to `NaT` with pandas 3.
+
+### Security
+- Required `cryptography>=50.0.0` to pick up fixes for the remaining Dependabot advisories; the lockfile resolves to a newer patched release. The last 32-bit Windows wheel, 48.0.1, does not include these fixes.
+
 ## [7.0.0] - 2026-12-17
 
 ### Added
@@ -12,7 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - **Breaking:** `azure-kusto-data` and `azure-kusto-ingest` require Python 3.10 or later. [CPython 3.9 reached end of life on October 31, 2025](https://www.python.org/downloads/release/python-390/) and no longer receives security updates. The [Azure SDK for Python support policy](https://github.com/Azure/azure-sdk-for-python/blob/main/doc/python_version_support_policy.md#end-of-life-versions) ended Python 3.9 support on April 30, 2026. Upgrade Python before upgrading the SDK. Version 6.0.7 is the last Kusto SDK release that accepts Python 3.9.
-- **32-bit Windows is not removed in 7.0.0.** The base packages and `azure-kusto-data[aio]` can still use `cryptography` 48.0.1 wheels. The optional `pandas` extra has no compatible 32-bit Windows wheel. See [32-bit Windows installation](README.md#32-bit-windows).
+- **32-bit Windows is not removed in 7.0.0.** The base packages and `azure-kusto-data[aio]` can still use `cryptography` 48.0.1 wheels. The optional `pandas` extra has no compatible 32-bit Windows wheel. See [platform compatibility](README.md#windows-x86-and-intel-macos).
 - `azure-kusto-ingest` and the quick-start sample now require the 7.0.0 data SDK or later so upgrades pick up the new dependency minimums.
 
 ### Security

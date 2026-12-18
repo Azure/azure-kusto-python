@@ -122,7 +122,12 @@ def parse_float(frame, col):
 def parse_datetime(frame, col) -> "pd.Series":
     import pandas as pd
 
-    frame[col] = pd.to_datetime(frame[col], format="ISO8601", utc=True, errors="coerce")
+    parsed = pd.to_datetime(frame[col], format="ISO8601", utc=True, errors="coerce")
+    if parsed.dtype != pd.DatetimeTZDtype(unit="ns", tz="UTC"):
+        # pandas 3 can parse at coarser precision; retain the SDK's nanosecond range.
+        in_range = parsed.between(pd.Timestamp.min.tz_localize("UTC"), pd.Timestamp.max.tz_localize("UTC"))
+        parsed = parsed.where(in_range).dt.as_unit("ns")
+    frame[col] = parsed
     return frame[col]
 
 

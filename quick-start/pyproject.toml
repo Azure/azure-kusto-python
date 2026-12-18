@@ -7,9 +7,9 @@ dependencies = [
     "azure-kusto-ingest>=7.0.0",
     "azure-core-tracing-opentelemetry ~= 1.0.0b12",
     "azure-monitor-opentelemetry-exporter>=1.0.0b58",
-    "inflection ~= 0.5.1",
+    "inflection>=0.5.1",
     "opentelemetry-sdk>=1.45.2",
-    "tqdm ~= 4.67.1",
+    "tqdm>=4.67.1",
 ]
 readme = "README.md"
 requires-python = ">= 3.10"

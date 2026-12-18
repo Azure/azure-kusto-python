@@ -288,7 +288,6 @@ class KustoClientTestsMixin:
                     "00000008-0000-0000-0001-020304050607",
                     "00000009-0000-0000-0001-020304050607",
                 ],
-                dtype=object,
             ),
             "xdouble": Series([None, 0.0, 1.0001, 2.0002, 3.0003, 4.0004, 5.0005, 6.0006, 7.0007, 8.0008, 9.0009], dtype="Float64"),
             "xfloat": Series([None, 0.0, 1.01, 2.02, 3.03, 4.04, 5.05, 6.06, 7.07, 8.08, 9.09], dtype="Float64"),
@@ -315,9 +314,9 @@ class KustoClientTestsMixin:
                     to_datetime("2023-01-01T01:01:01.0000009Z"),
                 ]
             ),
-            "xsmalltext": Series(["", "Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"], dtype=object),
-            "xtext": Series(["", "Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"], dtype=object),
-            "xnumberAsText": Series(["", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9"], dtype=object),
+            "xsmalltext": Series(["", "Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"]),
+            "xtext": Series(["", "Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"]),
+            "xnumberAsText": Series(["", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9"]),
             "xtime": Series(
                 [
                     "NaT",
@@ -334,7 +333,7 @@ class KustoClientTestsMixin:
                 ],
                 dtype="timedelta64[ns]",
             ),
-            "xtextWithNulls": Series(["", "", "", "", "", "", "", "", "", "", ""], dtype=object),
+            "xtextWithNulls": Series(["", "", "", "", "", "", "", "", "", "", ""]),
             "xdynamicWithNulls": Series(
                 [
                     str(""),

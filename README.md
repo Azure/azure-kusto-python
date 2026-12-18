@@ -45,17 +45,13 @@ Download a zip of the code via GitHub or PyPi. Then follow the same instructions
 The [Azure SDK for Python support policy](https://github.com/Azure/azure-sdk-for-python/blob/main/doc/python_version_support_policy.md#end-of-life-versions) ended support for Python 3.9 on April 30, 2026.
 Upgrade to a supported Python version before installing Kusto SDK 7.0.0 or later. Version 6.0.7 is the last Kusto SDK release that accepts Python 3.9, not a supported way to stay on it.
 
-### 32-bit Windows
+### Windows x86 and Intel macOS
 
-Version 7.0.0 still permits installing the base packages and `azure-kusto-data[aio]` on standard 32-bit CPython. The wheel-based command below does not work on **free-threaded 32-bit CPython 3.13 (3.13t)**. `cryptography` 48.0.1 has no Windows x86 wheel for 3.13t, and its `abi3` wheels [are incompatible with that build](https://docs.python.org/3.13/howto/free-threading-extensions.html#limited-c-api-and-stable-abi). Use standard 32-bit CPython 3.13 instead.
+Starting with `azure-kusto-data` and `azure-kusto-ingest` 7.1.0, 32-bit Windows (x86) Python and Intel (x86_64) macOS Python are no longer supported. The SDK requires `cryptography>=50.0.0` for security fixes, and [cryptography 49.0.0 dropped both platforms](https://cryptography.io/en/49.0.0/changelog/#v49-0-0). The Python minimum remains 3.10.
 
-To select the last compatible `cryptography` wheel instead of attempting a source build, use:
+On Windows, install x64 Python on a 64-bit Windows host and recreate your virtual environment. On Intel macOS, move to native Apple Silicon Python or another supported host, such as x64 Linux. Install the updated SDK in the new environment.
 
-```bash
-python -m pip install --only-binary=cryptography "azure-kusto-data==7.0.0" "azure-kusto-ingest==7.0.0"
-```
-
-The optional `pandas` extra has no compatible upstream wheel on 32-bit Windows. The last 32-bit Windows `cryptography` wheel is [48.0.1](https://pypi.org/project/cryptography/48.0.1/#files); [49.0.0 dropped 32-bit Windows support](https://cryptography.io/en/49.0.0/changelog/#v49-0-0). Move to 64-bit Python to use newer releases with additional security fixes.
+Version 7.0.0 was the last Kusto SDK release that could use the [cryptography 48.0.1 wheels](https://pypi.org/project/cryptography/48.0.1/#files) on 32-bit Windows for the base packages and `azure-kusto-data[aio]`. The optional `pandas` extra had no compatible 32-bit Windows wheel. Staying on 48.0.1 leaves security issues unpatched; use a supported platform instead.
 
 ## Authentication methods:
 

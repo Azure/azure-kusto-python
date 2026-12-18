@@ -33,7 +33,7 @@ You can use it as a baseline to write your own first kusto client application, a
 1. Run `python sample_app.py`.
 
 If the required SDK versions are not yet on PyPI, run `uv run --locked --no-dev python sample_app.py` from the `quick-start` directory of a Git checkout to use the workspace SDKs.
-On 32-bit Windows with SDK 7.0.0, add `--only-binary=cryptography` to the pip command to select a compatible wheel.
+SDK 7.1.0 and later require a supported platform. See [migration from 32-bit Windows or Intel macOS](https://github.com/Azure/azure-kusto-python#windows-x86-and-intel-macos).
 
 #### Troubleshooting
 
