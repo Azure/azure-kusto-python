@@ -112,3 +112,101 @@ class TestEndpointValidation:
         well_known_kusto_endpoints.validate_trusted_endpoint(TRUSTED_HOST, "https://login.microsoftonline.com")
         with pytest.raises(KustoClientInvalidConnectionStringException):
             well_known_kusto_endpoints.validate_trusted_endpoint(UNTRUSTED_HOST, "https://login.microsoftonline.com")
+
+
+# urllib.parse and urllib3 (used by requests) disagree on where these authorities end, so each one used to pass
+# trusted-endpoint validation for a Kusto host while the request (and its token) went to kusto.attacker.example.com.
+PARSER_DIFFERENTIAL_URIS = [
+    "https://kusto.attacker.example.com\\@somecluster.kusto.windows.net",
+    "https://kusto.attacker.example.com:8443\\@somecluster.kusto.windows.net:8443",
+    "https://kusto.attacker.example.com:8443\\@127.0.0.1:1",
+    "https://kusto.attacker.example.com\\.kusto.windows.net",
+    "https://kusto.attacker.example.com\\.kusto.windows.net/db",
+]
+
+MALFORMED_URIS = PARSER_DIFFERENTIAL_URIS + [
+    "https://user:password@somecluster.kusto.windows.net",
+    "https://kusto.attacker.example.com@somecluster.kusto.windows.net",
+    "https://somecluster.kusto.windows.net\t.attacker.example.com",
+    "https://somecluster.kusto.windows.net:notaport",
+    "https://somecluster．kusto.windows.net",
+    "ftp://somecluster.kusto.windows.net",
+]
+
+
+class _RecordingCredential:
+    def __init__(self):
+        self.scopes = []
+
+    def get_token(self, *scopes, **kwargs):
+        self.scopes.extend(scopes)
+        raise AssertionError("A token must not be requested for a malformed cluster URI")
+
+
+class TestMalformedClusterUri:
+    @pytest.mark.parametrize("cluster", MALFORMED_URIS)
+    def test_rejected_before_any_network_call_or_token_request(self, cluster, bypassing_auth_name):
+        callback_calls = []
+        kcsbs = _bypassing_auth_kcsbs(cluster)
+        kcsbs["token_provider"] = KustoConnectionStringBuilder.with_token_provider(cluster, lambda: callback_calls.append(True) or TOKEN)
+        with patch("requests.get") as mock_get, patch("requests.Session.get") as mock_session_get, patch("requests.Session.post") as mock_post:
+            with pytest.raises(KustoClientInvalidConnectionStringException):
+                KustoClient(kcsbs[bypassing_auth_name])
+            assert not mock_get.called
+            assert not mock_session_get.called
+            assert not mock_post.called
+        assert not callback_calls
+
+    @pytest.mark.parametrize("cluster", PARSER_DIFFERENTIAL_URIS)
+    def test_cloud_info_token_credential_never_requests_a_scope(self, cluster):
+        """The second IcM variant let the attacker host choose the token audience through its metadata response."""
+        credential = _RecordingCredential()
+        kcsb = KustoConnectionStringBuilder.with_azure_token_credential(cluster, credential)
+        with patch("requests.get") as mock_get, patch("requests.Session.get") as mock_session_get, patch("requests.Session.post") as mock_post:
+            with pytest.raises(KustoClientInvalidConnectionStringException):
+                KustoClient(kcsb)
+            assert not (mock_get.called or mock_session_get.called or mock_post.called)
+        assert not credential.scopes
+
+    @pytest.mark.parametrize("cluster", PARSER_DIFFERENTIAL_URIS)
+    def test_rejected_by_async_client(self, cluster):
+        with pytest.raises(KustoClientInvalidConnectionStringException):
+            AsyncKustoClient(_bypassing_auth_kcsbs(cluster)["user_token"])
+
+    @pytest.mark.parametrize("cluster", MALFORMED_URIS)
+    def test_rejected_by_direct_validation(self, cluster):
+        with pytest.raises(KustoClientInvalidConnectionStringException):
+            well_known_kusto_endpoints.validate_trusted_endpoint(cluster, "https://login.microsoftonline.com")
+
+    def test_rejected_by_cloud_metadata_lookup(self):
+        from azure.kusto.data._cloud_settings import CloudSettings
+
+        with patch("requests.get") as mock_get:
+            with pytest.raises(KustoClientInvalidConnectionStringException):
+                CloudSettings.get_cloud_info_for_cluster(PARSER_DIFFERENTIAL_URIS[0])
+            assert not mock_get.called
+
+    def test_error_does_not_echo_userinfo(self):
+        with pytest.raises(KustoClientInvalidConnectionStringException) as error:
+            KustoClient(_bypassing_auth_kcsbs("https://user:s3cret@somecluster.kusto.windows.net")["user_token"])
+        assert "s3cret" not in str(error.value)
+
+    @pytest.mark.parametrize(
+        "cluster, expected_cluster, expected_kusto_uri",
+        [
+            ("https://SomeCluster.Kusto.Windows.Net", "https://somecluster.kusto.windows.net/", "https://somecluster.kusto.windows.net"),
+            ("https://somecluster.kusto.windows.net:443", "https://somecluster.kusto.windows.net:443/", "https://somecluster.kusto.windows.net:443"),
+            ("https://somecluster.kusto.windows.net/Test/Test2", "https://somecluster.kusto.windows.net/Test/Test2/", "https://somecluster.kusto.windows.net"),
+            ("http://[::1]:8080", "http://[::1]:8080/", "http://[::1]:8080"),
+        ],
+    )
+    def test_valid_uris_are_canonicalized_consistently(self, cluster, expected_cluster, expected_kusto_uri):
+        client = KustoClient(_bypassing_auth_kcsbs(cluster)["user_token"])
+        assert client._kusto_cluster == expected_cluster
+        assert client._query_endpoint == expected_cluster + "v2/rest/query"
+        assert client._aad_helper.kusto_uri == expected_kusto_uri
+
+    def test_bare_hostname_still_validated(self):
+        well_known_kusto_endpoints.validate_trusted_endpoint("somecluster.kusto.windows.net", "https://login.microsoftonline.com")
+        with pytest.raises(KustoClientInvalidConnectionStringException):
+            well_known_kusto_endpoints.validate_trusted_endpoint("kusto.attacker.example.com", "https://login.microsoftonline.com")

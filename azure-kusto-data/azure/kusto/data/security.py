@@ -1,8 +1,8 @@
 # Copyright (c) Microsoft Corporation.
 # Licensed under the MIT License
 from typing import TYPE_CHECKING
-from urllib.parse import urlparse
 
+from ._cluster_uri import cluster_origin
 from ._token_providers import (
     BasicTokenProvider,
     CallbackTokenProvider,
@@ -28,10 +28,8 @@ class _AadHelper:
     token_provider = None  # type: TokenProviderBase
 
     def __init__(self, kcsb: "KustoConnectionStringBuilder", is_async: bool):
-        parsed_url = urlparse(kcsb.data_source)
-        self.kusto_uri = f"{parsed_url.scheme}://{parsed_url.hostname}"
-        if parsed_url.port is not None:
-            self.kusto_uri += f":{parsed_url.port}"
+        # The token scope is derived from this URI, so it must name the same host that requests are sent to.
+        self.kusto_uri = cluster_origin(kcsb.data_source)
 
         self.username = None
 

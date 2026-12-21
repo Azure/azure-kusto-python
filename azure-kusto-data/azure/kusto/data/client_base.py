@@ -10,6 +10,7 @@ from urllib.parse import quote, urljoin
 from requests import Response, Session
 
 from azure.kusto.data._cloud_settings import CloudSettings
+from ._cluster_uri import normalize_cluster_uri
 from .client_details import ClientDetails
 from .client_request_properties import ClientRequestProperties
 from .exceptions import KustoServiceError, KustoThrottlingError, KustoApiError
@@ -40,7 +41,9 @@ class _KustoClientBase(abc.ABC):
         self._proxy_url: Optional[str] = None
         if not isinstance(kcsb, KustoConnectionStringBuilder):
             self._kcsb = KustoConnectionStringBuilder(kcsb)
-        self._kusto_cluster = self._kcsb.data_source
+        # Requests must go to exactly the host that trusted-endpoint validation and token acquisition see, so the raw
+        # data source is never used to build request URLs.
+        self._kusto_cluster = normalize_cluster_uri(cast(KustoConnectionStringBuilder, self._kcsb).data_source)
 
         # notice that in this context, federated actually just stands for aad auth, not aad federated auth (legacy code)
         self._aad_helper = _AadHelper(self._kcsb, is_async) if self._kcsb.aad_federated_security else None
