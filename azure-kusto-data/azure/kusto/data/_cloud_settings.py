@@ -1,13 +1,13 @@
 import dataclasses
 from threading import Lock
 from typing import Optional, Dict
-from urllib.parse import urlparse
 
 import requests
 
 from azure.core.tracing.decorator import distributed_trace
 from azure.core.tracing import SpanKind
 
+from ._cluster_uri import cluster_origin
 from .env_utils import get_env
 from ._telemetry import Span, MonitoredActivity
 from .exceptions import KustoServiceError, KustoNetworkError
@@ -69,8 +69,7 @@ class CloudSettings:
             if normalized_authority in cls._cloud_cache:
                 return cls._cloud_cache[normalized_authority]
 
-            url_parts = urlparse(kusto_uri)
-            url = f"{url_parts.scheme}://{url_parts.netloc}/{METADATA_ENDPOINT}"
+            url = f"{normalized_authority}/{METADATA_ENDPOINT}"
 
             try:
                 # trace http get call for result
@@ -113,6 +112,4 @@ class CloudSettings:
     @classmethod
     def _normalize_uri(cls, kusto_uri):
         """Extracts and returns the authority part of the URI (schema, host, port)"""
-        url_parts = urlparse(kusto_uri)
-        # Return only the scheme and netloc (which contains host and port if present)
-        return f"{url_parts.scheme}://{url_parts.netloc}"
+        return cluster_origin(kusto_uri)

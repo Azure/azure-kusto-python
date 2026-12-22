@@ -1,9 +1,9 @@
 import copy
 from typing import Callable, List, Dict, Union
-from urllib.parse import urlparse
 
 from azure.kusto.data.helpers import get_string_tail_lower_case
 from azure.kusto.data.security import _is_local_address
+from ._cluster_uri import is_valid_hostname, parse_cluster_uri
 from .exceptions import KustoClientInvalidConnectionStringException
 from .helpers import load_bundled_json
 
@@ -81,8 +81,15 @@ class KustoTrustedEndpoints:
         the cluster itself, so callers should pass a callable to avoid reaching out to hosts that
         can never be trusted.
         """
-        hostname = urlparse(endpoint).hostname
-        self.validate_hostname_is_trusted(hostname if hostname is not None else endpoint, login_endpoint)
+        if "://" in endpoint:
+            hostname = parse_cluster_uri(endpoint).hostname
+        elif endpoint == "[::1]" or is_valid_hostname(endpoint):
+            hostname = endpoint
+        else:
+            raise KustoClientInvalidConnectionStringException(
+                "Can't communicate with the given endpoint as it is neither a valid URI nor a hostname; please see https://aka.ms/kustotrustedendpoints"
+            )
+        self.validate_hostname_is_trusted(hostname, login_endpoint)
 
     def validate_hostname_is_trusted(self, hostname: str, login_endpoint: Union[str, Callable[[], str]]):
         if _is_local_address(hostname):

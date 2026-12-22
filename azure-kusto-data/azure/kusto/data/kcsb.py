@@ -1,8 +1,8 @@
 import dataclasses
 from enum import unique, Enum
 from typing import Union, Callable, Coroutine, Optional, Tuple, List, Any, ClassVar
-from urllib.parse import urlparse
 
+from ._cluster_uri import normalize_cluster_uri, split_cluster_uri
 from ._string_utils import assert_string_is_not_empty
 from ._token_providers import DeviceCallbackType
 from .client_details import ClientDetails
@@ -152,20 +152,32 @@ class KustoConnectionStringBuilder:
         assert_string_is_not_empty(connection_string)
         self._internal_dict = {}
 
-        if connection_string is not None and "=" not in connection_string.partition(";")[0]:
+        first_part = connection_string.partition(";")[0]
+        if first_part.lstrip().lower().startswith(("http:", "https:")) or "=" not in first_part:
             connection_string = "Data Source=" + connection_string
 
         self[SupportedKeywords.AUTHORITY_ID] = "organizations"
 
-        for kvp_string in connection_string.split(";"):
+        fragments = connection_string.split(";")
+        for index, kvp_string in enumerate(fragments):
             key, _, value = kvp_string.partition("=")
-            keyword = Keyword.parse(key)
+            try:
+                keyword = Keyword.parse(key)
+            except KeyError:
+                if "@" not in ";".join(fragments[index:]):
+                    raise
+                keyword = None
+            if keyword is None:
+                # A ";" inside a cluster URI's user information splits its password into later fragments, so such a
+                # fragment is not echoed back (or chained) when the remaining text may still belong to that user information.
+                raise KeyError("Unknown connection-string keyword (not shown, as it may contain credentials)")
 
             value_stripped = value.strip()
             if keyword.is_str_type():
                 if keyword.name == SupportedKeywords.DATA_SOURCE:
-                    self[keyword.name] = value_stripped.rstrip("/")
-                    self._parse_data_source(self.data_source)
+                    data_source = value_stripped.rstrip("/")
+                    self[keyword.name] = data_source
+                    self._parse_data_source(data_source)
                 elif keyword.name == SupportedKeywords.TRACE_USER_NAME:
                     self.user_name_for_tracing = value_stripped
                 elif keyword.name == SupportedKeywords.TRACE_APP_NAME:
@@ -178,7 +190,8 @@ class KustoConnectionStringBuilder:
                 elif value_stripped in ["False", "false"]:
                     self[keyword.name] = False
                 else:
-                    raise KeyError("Expected aad federated security to be bool. Recieved %s" % value)
+                    # The value is not echoed, since it may be a password fragment split from a cluster URI's user information.
+                    raise KeyError(f"Expected {keyword.name.value} to be 'true' or 'false'")
 
         if self.initial_catalog is None:
             self.initial_catalog = self.DEFAULT_DATABASE_NAME
@@ -190,6 +203,8 @@ class KustoConnectionStringBuilder:
             raise TypeError("Value cannot be None.")
 
         if keyword.is_str_type():
+            if not isinstance(value, str):
+                raise TypeError("Expected a string for the connection-string keyword.")
             self._internal_dict[keyword.name] = value.strip()
         elif keyword.is_bool_type():
             if not isinstance(value, bool):
@@ -511,7 +526,7 @@ class KustoConnectionStringBuilder:
     @property
     def data_source(self) -> Optional[str]:
         """The URI specifying the Kusto service endpoint.
-        For example, https://kuskus.kusto.windows.net or net.tcp://localhost
+        For example, https://kuskus.kusto.windows.net or http://localhost:8080
         """
         return self._internal_dict.get(SupportedKeywords.DATA_SOURCE)
 
@@ -640,8 +655,12 @@ class KustoConnectionStringBuilder:
     def _build_connection_string(self, kcsb_as_dict: dict) -> str:
         return ";".join(["{0}={1}".format(word.value, kcsb_as_dict[word]) for word in SupportedKeywords if word in kcsb_as_dict])
 
-    def _parse_data_source(self, url: str):
-        url = urlparse(url)
+    def _parse_data_source(self, data_source: str):
+        # Fully validated here, not only when a client is created: a first fragment that is not a valid cluster URI may
+        # be part of a password split at ";", and must be rejected before the rest is read as further settings.
+        if data_source:
+            normalize_cluster_uri(data_source)
+        url = split_cluster_uri(data_source)
         if not url.netloc:
             return
         segments = url.path.lstrip("/").split("/")
