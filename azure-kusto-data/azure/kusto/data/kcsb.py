@@ -1,8 +1,8 @@
 import dataclasses
 from enum import unique, Enum
 from typing import Union, Callable, Coroutine, Optional, Tuple, List, Any, ClassVar
-from urllib.parse import urlparse
 
+from ._cluster_uri import split_cluster_uri
 from ._string_utils import assert_string_is_not_empty
 from ._token_providers import DeviceCallbackType
 from .client_details import ClientDetails
@@ -164,8 +164,9 @@ class KustoConnectionStringBuilder:
             value_stripped = value.strip()
             if keyword.is_str_type():
                 if keyword.name == SupportedKeywords.DATA_SOURCE:
-                    self[keyword.name] = value_stripped.rstrip("/")
-                    self._parse_data_source(self.data_source)
+                    data_source = value.strip(" ").rstrip("/")
+                    self[keyword.name] = data_source
+                    self._parse_data_source(data_source)
                 elif keyword.name == SupportedKeywords.TRACE_USER_NAME:
                     self.user_name_for_tracing = value_stripped
                 elif keyword.name == SupportedKeywords.TRACE_APP_NAME:
@@ -190,7 +191,9 @@ class KustoConnectionStringBuilder:
             raise TypeError("Value cannot be None.")
 
         if keyword.is_str_type():
-            self._internal_dict[keyword.name] = value.strip()
+            if not isinstance(value, str):
+                raise TypeError("Expected a string for the connection-string keyword.")
+            self._internal_dict[keyword.name] = value.strip(" ") if keyword.name == SupportedKeywords.DATA_SOURCE else value.strip()
         elif keyword.is_bool_type():
             if not isinstance(value, bool):
                 raise TypeError("Expected %s to be bool" % key)
@@ -640,8 +643,8 @@ class KustoConnectionStringBuilder:
     def _build_connection_string(self, kcsb_as_dict: dict) -> str:
         return ";".join(["{0}={1}".format(word.value, kcsb_as_dict[word]) for word in SupportedKeywords if word in kcsb_as_dict])
 
-    def _parse_data_source(self, url: str):
-        url = urlparse(url)
+    def _parse_data_source(self, data_source: str):
+        url = split_cluster_uri(data_source)
         if not url.netloc:
             return
         segments = url.path.lstrip("/").split("/")

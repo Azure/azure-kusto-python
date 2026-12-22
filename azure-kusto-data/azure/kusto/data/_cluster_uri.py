@@ -10,8 +10,9 @@ example a backslash before ``@``), so such inputs are rejected and every consume
 import ipaddress
 import re
 from typing import NamedTuple, Optional, cast
-from urllib.parse import urlsplit
+from urllib.parse import SplitResult, urlsplit
 
+from urllib3.exceptions import LocationParseError
 from urllib3.util import parse_url
 
 from .exceptions import KustoClientInvalidConnectionStringException
@@ -46,6 +47,15 @@ def _has_forbidden_characters(value: str) -> bool:
     return any(c == "\\" or c.isspace() or ord(c) < 0x20 or ord(c) == 0x7F or not c.isascii() for c in value)
 
 
+def split_cluster_uri(uri: str) -> SplitResult:
+    if _has_forbidden_characters(uri):
+        raise _invalid("it contains a backslash, whitespace, control or non-ASCII character")
+    try:
+        return urlsplit(uri)
+    except ValueError:
+        raise _invalid("it has an invalid authority") from None
+
+
 def is_valid_hostname(hostname: str) -> bool:
     if not hostname or _has_forbidden_characters(hostname):
         return False
@@ -62,10 +72,7 @@ def parse_cluster_uri(uri: str) -> ParsedClusterUri:
     """Parses an http(s) cluster URI, rejecting any input whose authority could be interpreted differently by other URL parsers."""
     if not uri:
         raise _invalid("it is empty")
-    if _has_forbidden_characters(uri):
-        raise _invalid("it contains a backslash, whitespace, control or non-ASCII character")
-
-    parts = urlsplit(uri)
+    parts = split_cluster_uri(uri)
     if parts.scheme not in _ALLOWED_SCHEMES:
         raise _invalid("only http and https URIs are supported")
     if not parts.netloc:
@@ -82,11 +89,15 @@ def parse_cluster_uri(uri: str) -> ParsedClusterUri:
     except ValueError:
         raise _invalid("it has an invalid port") from None
 
-    parsed = ParsedClusterUri(parts.scheme, hostname.lower(), port, parts.path)
+    # SplitResult.hostname already normalizes case without changing an IPv6 scope ID.
+    parsed = ParsedClusterUri(parts.scheme, hostname, port, parts.path)
 
     # Defence in depth: the HTTP transport (requests) parses with urllib3, so both parsers must agree on the authority.
-    transport = parse_url(parsed.uri)
-    transport_host = (transport.host or "").strip("[]").lower()
+    try:
+        transport = parse_url(parsed.uri)
+    except LocationParseError:
+        raise _invalid("it is not accepted by the HTTP parser") from None
+    transport_host = (transport.host or "").strip("[]")
     if transport_host != parsed.hostname or transport.port != parsed.port:
         raise _invalid("its host could not be determined unambiguously")
 
@@ -96,11 +107,13 @@ def parse_cluster_uri(uri: str) -> ParsedClusterUri:
 def _parse_if_absolute(uri: Optional[str]) -> Optional[ParsedClusterUri]:
     if not uri:
         raise _invalid("it is empty")
+    if "://" in uri:
+        return parse_cluster_uri(uri)
     if _has_forbidden_characters(uri):
         raise _invalid("it contains a backslash, whitespace, control or non-ASCII character")
     # Without "://" there is no authority, and HTTP transports refuse to send the request at all, so legacy
     # scheme-less data sources (e.g. "localhost") are kept as-is.
-    return parse_cluster_uri(uri) if "://" in uri else None
+    return None
 
 
 def normalize_cluster_uri(uri: Optional[str]) -> str:
