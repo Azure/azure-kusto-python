@@ -51,9 +51,12 @@ def split_cluster_uri(uri: str) -> SplitResult:
     if _has_forbidden_characters(uri):
         raise _invalid("it contains a backslash, whitespace, control or non-ASCII character")
     try:
-        return urlsplit(uri)
+        parts = urlsplit(uri)
     except ValueError:
         raise _invalid("it has an invalid authority") from None
+    if "@" in parts.netloc:
+        raise _invalid("user information is not allowed")
+    return parts
 
 
 def is_valid_hostname(hostname: str) -> bool:
@@ -77,8 +80,6 @@ def parse_cluster_uri(uri: str) -> ParsedClusterUri:
         raise _invalid("only http and https URIs are supported")
     if not parts.netloc:
         raise _invalid("it has no host")
-    if "@" in parts.netloc:
-        raise _invalid("user information is not allowed")
 
     hostname = parts.hostname
     if not hostname or not is_valid_hostname(hostname):

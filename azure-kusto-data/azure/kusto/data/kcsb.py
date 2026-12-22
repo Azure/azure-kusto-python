@@ -152,7 +152,8 @@ class KustoConnectionStringBuilder:
         assert_string_is_not_empty(connection_string)
         self._internal_dict = {}
 
-        if connection_string is not None and "=" not in connection_string.partition(";")[0]:
+        first_part = connection_string.partition(";")[0]
+        if first_part.lstrip().lower().startswith(("http:", "https:")) or "=" not in first_part:
             connection_string = "Data Source=" + connection_string
 
         self[SupportedKeywords.AUTHORITY_ID] = "organizations"

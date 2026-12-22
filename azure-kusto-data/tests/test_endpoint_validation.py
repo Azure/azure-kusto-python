@@ -224,10 +224,17 @@ class TestMalformedClusterUri:
         with pytest.raises(KustoClientInvalidConnectionStringException):
             KustoClient(cluster)
 
-    def test_error_does_not_echo_userinfo(self):
-        with pytest.raises(KustoClientInvalidConnectionStringException) as error:
-            KustoClient(_bypassing_auth_kcsbs("https://user:s3cret@somecluster.kusto.windows.net")["user_token"])
-        assert "s3cret" not in str(error.value)
+    @pytest.mark.parametrize("data_source_prefix", ["", "Data Source="])
+    @pytest.mark.parametrize("password", ["fake-password", "fake-password=value"])
+    def test_error_does_not_echo_userinfo(self, data_source_prefix, password):
+        connection_string = f"{data_source_prefix}https://user:{password}@somecluster.kusto.windows.net"
+        with pytest.raises(KustoClientInvalidConnectionStringException, match="user information") as error:
+            KustoConnectionStringBuilder(connection_string)
+        assert "fake-password" not in str(error.value)
+
+    def test_equals_in_raw_uri_is_not_a_connection_string_keyword(self):
+        kcsb = KustoConnectionStringBuilder(TRUSTED_HOST + "/db?option=value")
+        assert kcsb.initial_catalog == "db"
 
     @pytest.mark.parametrize(
         "cluster, expected_cluster, expected_kusto_uri",
