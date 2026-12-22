@@ -263,10 +263,25 @@ class TestMalformedClusterUri:
         assert "fake-password" not in str(error.value)
         assert error.value.__context__ is None
 
-    @pytest.mark.parametrize("password_start", ["=", "x", ""])
-    def test_password_split_before_string_keyword_is_rejected_at_the_uri(self, password_start):
-        with pytest.raises(KustoClientInvalidConnectionStringException, match="invalid port"):
-            KustoConnectionStringBuilder(f"https://user:{password_start};User ID=fake-password@somecluster.kusto.windows.net")
+    @pytest.mark.parametrize(
+        "connection_string",
+        [
+            "https://user:=;User ID=fake-password@somecluster.kusto.windows.net",
+            "https://user:x;User ID=fake-password@somecluster.kusto.windows.net",
+            "https://user:;User ID=fake-password@somecluster.kusto.windows.net",
+            "https://user=fake-password;User ID=x@somecluster.kusto.windows.net",
+        ],
+    )
+    def test_password_split_before_string_keyword_is_rejected_at_the_uri(self, connection_string):
+        with pytest.raises(KustoClientInvalidConnectionStringException) as error:
+            KustoConnectionStringBuilder(connection_string)
+        assert "fake-password" not in str(error.value)
+
+    @pytest.mark.parametrize("cluster", [*MALFORMED_URIS, "https://user:fake-password@example.com＠other.example"])
+    def test_parser_errors_are_not_chained(self, cluster):
+        with pytest.raises(KustoClientInvalidConnectionStringException) as error:
+            parse_cluster_uri(cluster)
+        assert error.value.__context__ is None
 
     def test_unknown_keyword_without_user_information_is_still_named(self):
         with pytest.raises(KeyError, match="Typo"):

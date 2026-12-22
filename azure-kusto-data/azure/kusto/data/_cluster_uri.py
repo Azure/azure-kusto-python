@@ -54,26 +54,42 @@ def _has_backslash_or_control_characters(value: str) -> bool:
 
 
 def split_cluster_uri(uri: str) -> SplitResult:
+    """Splits a cluster URI, rejecting anything in its authority that other URL parsers could read differently.
+
+    The host and port are checked here rather than only in parse_cluster_uri, so that the connection-string builder
+    rejects a first fragment such as "https://user:pa" (from "https://user:pa;ss@host" split at ";") before the rest of
+    the password is read as further settings. Sanitized errors are raised outside exception handlers so that the
+    original, possibly credential-bearing, parser error is not retained as their context.
+    """
     # URL parsers strip or reinterpret backslashes and control characters differently, so they are rejected anywhere.
     # Spaces and non-ASCII characters only matter in the authority: in a path (e.g. a database name) both HTTP
     # transports percent-encode them identically.
     if _has_backslash_or_control_characters(uri):
         raise _invalid("it contains a backslash or control character")
     try:
-        parts = urlsplit(uri)
+        parts: Optional[SplitResult] = urlsplit(uri)
     except ValueError:
-        raise _invalid("it has an invalid authority") from None
-    if _has_forbidden_characters(parts.netloc):
+        parts = None
+    if parts is None:
+        raise _invalid("it has an invalid authority")
+
+    netloc = parts.netloc
+    if not netloc:
+        return parts
+    if _has_forbidden_characters(netloc):
         raise _invalid("its host contains whitespace or a non-ASCII character")
-    if "@" in parts.netloc:
+    if "@" in netloc:
         raise _invalid("user information is not allowed")
-    # Checked here rather than only in parse_cluster_uri, so that the connection-string builder rejects a password
-    # fragment (e.g. "https://user:pa;ss@host" split at ";") before the rest is read as further settings.
+    hostname = parts.hostname
+    if not hostname or not is_valid_hostname(hostname):
+        raise _invalid("it has an invalid host")
+    if netloc.startswith("[") and ":" not in hostname:
+        raise _invalid("it has an invalid IPv6 host")
     try:
-        invalid_port = parts.port is None and parts.netloc.endswith(":")
+        valid_port = parts.port is not None or not netloc.endswith(":")
     except ValueError:
-        invalid_port = True
-    if invalid_port:
+        valid_port = False
+    if not valid_port:
         raise _invalid("it has an invalid port")
     return parts
 
@@ -99,13 +115,7 @@ def parse_cluster_uri(uri: str) -> ParsedClusterUri:
         raise _invalid("only http and https URIs are supported")
     if not parts.netloc:
         raise _invalid("it has no host")
-
-    hostname = parts.hostname
-    if not hostname or not is_valid_hostname(hostname):
-        raise _invalid("it has an invalid host")
-    if parts.netloc.startswith("[") and ":" not in hostname:
-        raise _invalid("it has an invalid IPv6 host")
-
+    hostname = cast(str, parts.hostname)
     port = parts.port
 
     # SplitResult.hostname already normalizes case without changing an IPv6 scope ID. The scope delimiter is written as a
@@ -118,19 +128,16 @@ def parse_cluster_uri(uri: str) -> ParsedClusterUri:
 
     # Defence in depth: the HTTP transport (requests) parses with urllib3, so both parsers must agree on the authority,
     # both as written and as requests prepares the canonical form that is actually sent.
+    prepared = PreparedRequest()
     try:
-        prepared = PreparedRequest()
         prepared.prepare_url(parsed.uri, None)
-        candidates = (uri, cast(str, prepared.url))
-    except RequestException:
-        raise _invalid("it is not accepted by the HTTP parser") from None
-    for candidate in candidates:
-        try:
-            transport = parse_url(candidate)
-        except LocationParseError:
-            raise _invalid("it is not accepted by the HTTP parser") from None
-        if (transport.host or "").strip("[]") != hostname or transport.port != port:
-            raise _invalid("its host could not be determined unambiguously")
+        transports = [parse_url(uri), parse_url(cast(str, prepared.url))]
+    except (RequestException, LocationParseError):
+        transports = None
+    if transports is None:
+        raise _invalid("it is not accepted by the HTTP parser")
+    if any((transport.host or "").strip("[]") != hostname or transport.port != port for transport in transports):
+        raise _invalid("its host could not be determined unambiguously")
 
     return parsed
 
