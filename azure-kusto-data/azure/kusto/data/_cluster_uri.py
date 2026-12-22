@@ -58,6 +58,14 @@ def split_cluster_uri(uri: str) -> SplitResult:
         raise _invalid("it has an invalid authority") from None
     if "@" in parts.netloc:
         raise _invalid("user information is not allowed")
+    # Checked here rather than only in parse_cluster_uri, so that the connection-string builder rejects a password
+    # fragment (e.g. "https://user:pa;ss@host" split at ";") before the rest is read as further settings.
+    try:
+        port = parts.port
+    except ValueError:
+        port = None
+    if port is None and parts.netloc.rpartition("]")[2].count(":"):
+        raise _invalid("it has an invalid port")
     return parts
 
 
@@ -89,10 +97,7 @@ def parse_cluster_uri(uri: str) -> ParsedClusterUri:
     if parts.netloc.startswith("[") and ":" not in hostname:
         raise _invalid("it has an invalid IPv6 host")
 
-    try:
-        port = parts.port
-    except ValueError:
-        raise _invalid("it has an invalid port") from None
+    port = parts.port
 
     # SplitResult.hostname already normalizes case without changing an IPv6 scope ID. The scope delimiter is written as a
     # literal "%" because urllib3 decodes "%25" while aiohttp/yarl does not, so only that form reaches both transports alike.

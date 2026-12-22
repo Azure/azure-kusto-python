@@ -241,22 +241,20 @@ class TestMalformedClusterUri:
         kcsb = KustoConnectionStringBuilder(TRUSTED_HOST + "/db?option=value")
         assert kcsb.initial_catalog == "db"
 
-    @pytest.mark.parametrize(
-        "connection_string",
-        [
-            "https://user:=;fake-password@somecluster.kusto.windows.net",
-            "https://user:x;fake-password;y@somecluster.kusto.windows.net",
-            "https://user:=;fake-password=y@somecluster.kusto.windows.net",
-            "https://user:=;Fed=fake-password@somecluster.kusto.windows.net",
-            "https://user:=;SendX5c=fake-password@somecluster.kusto.windows.net",
-            "Data Source=https://user:=;fake-password@somecluster.kusto.windows.net",
-        ],
-    )
-    def test_password_split_by_semicolon_is_not_echoed(self, connection_string):
-        with pytest.raises(KeyError) as error:
+    @pytest.mark.parametrize("prefix", ["", "Data Source="])
+    @pytest.mark.parametrize("password_start", ["=", "x", "", "1"])
+    @pytest.mark.parametrize("remainder", ["fake-password", "x;fake-password;y", "fake-password=y", "Fed=fake-password", "SendX5c=fake-password"])
+    def test_password_split_by_semicolon_is_not_echoed(self, prefix, password_start, remainder):
+        connection_string = f"{prefix}https://user:{password_start};{remainder}@somecluster.kusto.windows.net"
+        with pytest.raises((KeyError, KustoClientInvalidConnectionStringException)) as error:
             KustoConnectionStringBuilder(connection_string)
         assert "fake-password" not in str(error.value)
         assert error.value.__context__ is None
+
+    @pytest.mark.parametrize("password_start", ["=", "x", ""])
+    def test_password_split_before_string_keyword_is_rejected_at_the_uri(self, password_start):
+        with pytest.raises(KustoClientInvalidConnectionStringException, match="invalid port"):
+            KustoConnectionStringBuilder(f"https://user:{password_start};User ID=fake-password@somecluster.kusto.windows.net")
 
     def test_unknown_keyword_without_user_information_is_still_named(self):
         with pytest.raises(KeyError, match="Typo"):
