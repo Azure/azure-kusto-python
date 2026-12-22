@@ -526,7 +526,7 @@ class KustoConnectionStringBuilder:
     @property
     def data_source(self) -> Optional[str]:
         """The URI specifying the Kusto service endpoint.
-        For example, https://kuskus.kusto.windows.net or net.tcp://localhost
+        For example, https://kuskus.kusto.windows.net or http://localhost:8080
         """
         return self._internal_dict.get(SupportedKeywords.DATA_SOURCE)
 
