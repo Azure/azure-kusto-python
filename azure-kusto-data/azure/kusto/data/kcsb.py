@@ -158,9 +158,19 @@ class KustoConnectionStringBuilder:
 
         self[SupportedKeywords.AUTHORITY_ID] = "organizations"
 
-        for kvp_string in connection_string.split(";"):
+        fragments = connection_string.split(";")
+        for index, kvp_string in enumerate(fragments):
             key, _, value = kvp_string.partition("=")
-            keyword = Keyword.parse(key)
+            try:
+                keyword = Keyword.parse(key)
+            except KeyError:
+                if "@" not in ";".join(fragments[index:]):
+                    raise
+                keyword = None
+            if keyword is None:
+                # A ";" inside a cluster URI's user information splits its password into later fragments, so such a
+                # fragment is not echoed back (or chained) when the remaining text may still belong to that user information.
+                raise KeyError("Unknown connection-string keyword (not shown, as it may contain credentials)")
 
             value_stripped = value.strip()
             if keyword.is_str_type():

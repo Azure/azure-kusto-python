@@ -96,8 +96,10 @@ def parse_cluster_uri(uri: str) -> ParsedClusterUri:
 
     # SplitResult.hostname already normalizes case without changing an IPv6 scope ID. The scope delimiter is written as a
     # literal "%" because urllib3 decodes "%25" while aiohttp/yarl does not, so only that form reaches both transports alike.
-    if ":" in hostname:
-        hostname = hostname.replace("%25", "%", 1)
+    # Like urllib3, a scope of exactly "25" is kept as-is rather than decoded into an empty scope.
+    address, delimiter, scope = hostname.partition("%")
+    if ":" in address and delimiter and scope.startswith("25") and scope != "25":
+        hostname = f"{address}%{scope[2:]}"
     parsed = ParsedClusterUri(parts.scheme, hostname, port, parts.path)
 
     # Defence in depth: the HTTP transport (requests) parses with urllib3, so both parsers must agree on the authority,

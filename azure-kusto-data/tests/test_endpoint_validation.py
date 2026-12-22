@@ -241,6 +241,25 @@ class TestMalformedClusterUri:
         kcsb = KustoConnectionStringBuilder(TRUSTED_HOST + "/db?option=value")
         assert kcsb.initial_catalog == "db"
 
+    @pytest.mark.parametrize(
+        "connection_string",
+        [
+            "https://user:=;fake-password@somecluster.kusto.windows.net",
+            "https://user:x;fake-password;y@somecluster.kusto.windows.net",
+            "https://user:=;fake-password=y@somecluster.kusto.windows.net",
+            "Data Source=https://user:=;fake-password@somecluster.kusto.windows.net",
+        ],
+    )
+    def test_password_split_by_semicolon_is_not_echoed(self, connection_string):
+        with pytest.raises(KeyError) as error:
+            KustoConnectionStringBuilder(connection_string)
+        assert "fake-password" not in str(error.value)
+        assert error.value.__context__ is None
+
+    def test_unknown_keyword_without_user_information_is_still_named(self):
+        with pytest.raises(KeyError, match="Typo"):
+            KustoConnectionStringBuilder(TRUSTED_HOST + ";AAD User ID=user@example.com;Typo=value")
+
     @pytest.mark.parametrize("whitespace", ["\n", "\r", "\t"])
     @pytest.mark.parametrize("construction", ["raw", "connection_string", "assignment"])
     def test_data_source_trims_surrounding_whitespace(self, whitespace, construction):
@@ -267,6 +286,8 @@ class TestMalformedClusterUri:
             ("http://[::1]:8080", "http://[::1]:8080/", "http://[::1]:8080"),
             ("https://[FE80::1%EnP0S3]:8080/db", "https://[fe80::1%EnP0S3]:8080/", "https://[fe80::1%EnP0S3]:8080"),
             ("https://[fe80::1%25EnP0S3]:8080", "https://[fe80::1%EnP0S3]:8080/", "https://[fe80::1%EnP0S3]:8080"),
+            ("https://[fe80::1%25]:8080", "https://[fe80::1%25]:8080/", "https://[fe80::1%25]:8080"),
+            ("https://[fe80::1%2525]:8080", "https://[fe80::1%25]:8080/", "https://[fe80::1%25]:8080"),
         ],
     )
     def test_valid_uris_are_canonicalized_consistently(self, cluster, expected_cluster, expected_kusto_uri):
@@ -306,7 +327,7 @@ class TestMalformedClusterUri:
         assert (request.url.raw_host, request.url.port) == (expected_host, expected_port)
         assert request.url.path == "/v2/rest/query"
 
-    @pytest.mark.parametrize("scope", ["EnP0S3", "1", "12"])
+    @pytest.mark.parametrize("scope", ["EnP0S3", "1", "12", "25"])
     @pytest.mark.parametrize("delimiter", ["%", "%25"])
     def test_scoped_ipv6_reaches_both_transports_identically(self, scope, delimiter):
         cluster = normalize_cluster_uri(f"https://[fe80::1{delimiter}{scope}]:8080")
