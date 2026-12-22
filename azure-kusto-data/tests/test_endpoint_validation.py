@@ -8,14 +8,18 @@ connection string send its Authorization header to an arbitrary host.
 
 import asyncio
 import threading
+from typing import cast
 from unittest.mock import patch
 
 import pytest
+import requests
+from urllib3 import PoolManager
 from urllib3.util import Url
+from yarl import URL
 
 from azure.kusto.data import KustoClient, KustoConnectionStringBuilder
 from azure.kusto.data._cloud_settings import CloudSettings
-from azure.kusto.data._cluster_uri import parse_cluster_uri
+from azure.kusto.data._cluster_uri import normalize_cluster_uri, parse_cluster_uri
 from azure.kusto.data.aio import KustoClient as AsyncKustoClient
 from azure.kusto.data.exceptions import KustoClientInvalidConnectionStringException, KustoNetworkError
 from azure.kusto.data.kusto_trusted_endpoints import MatchRule, well_known_kusto_endpoints
@@ -262,7 +266,7 @@ class TestMalformedClusterUri:
             ("https://somecluster.kusto.windows.net/Test/Test2", "https://somecluster.kusto.windows.net/Test/Test2/", "https://somecluster.kusto.windows.net"),
             ("http://[::1]:8080", "http://[::1]:8080/", "http://[::1]:8080"),
             ("https://[FE80::1%EnP0S3]:8080/db", "https://[fe80::1%EnP0S3]:8080/", "https://[fe80::1%EnP0S3]:8080"),
-            ("https://[fe80::1%25EnP0S3]:8080", "https://[fe80::1%25EnP0S3]:8080/", "https://[fe80::1%25EnP0S3]:8080"),
+            ("https://[fe80::1%25EnP0S3]:8080", "https://[fe80::1%EnP0S3]:8080/", "https://[fe80::1%EnP0S3]:8080"),
         ],
     )
     def test_valid_uris_are_canonicalized_consistently(self, cluster, expected_cluster, expected_kusto_uri):
@@ -287,7 +291,7 @@ class TestMalformedClusterUri:
         [
             ("https://SomeCluster.Kusto.Windows.Net/db", "somecluster.kusto.windows.net", 443),
             ("https://[FE80::1%EnP0S3]:8080/db", "fe80::1%EnP0S3", 8080),
-            ("https://[FE80::1%25EnP0S3]:8080/db", "fe80::1%25EnP0S3", 8080),
+            ("https://[FE80::1%25EnP0S3]:8080/db", "fe80::1%EnP0S3", 8080),
         ],
     )
     async def test_async_transport_uses_canonical_authority(self, cluster, expected_host, expected_port):
@@ -301,3 +305,16 @@ class TestMalformedClusterUri:
         request = connect.call_args.args[0]
         assert (request.url.raw_host, request.url.port) == (expected_host, expected_port)
         assert request.url.path == "/v2/rest/query"
+
+    @pytest.mark.parametrize("scope", ["EnP0S3", "1", "12"])
+    @pytest.mark.parametrize("delimiter", ["%", "%25"])
+    def test_scoped_ipv6_reaches_both_transports_identically(self, scope, delimiter):
+        cluster = normalize_cluster_uri(f"https://[fe80::1{delimiter}{scope}]:8080")
+        sync_host = PoolManager().connection_from_url(cast(str, requests.Request("GET", cluster).prepare().url)).host
+        async_host = URL(cluster).raw_host
+        assert sync_host == async_host == f"fe80::1%{scope}"
+
+    @pytest.mark.parametrize("delimiter", ["%", "%25"])
+    def test_scope_that_decodes_as_percent_escape_is_rejected(self, delimiter):
+        with pytest.raises(KustoClientInvalidConnectionStringException, match="unambiguously"):
+            parse_cluster_uri(f"https://[fe80::1{delimiter}41]:8080")

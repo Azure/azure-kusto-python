@@ -12,6 +12,8 @@ import re
 from typing import NamedTuple, Optional, cast
 from urllib.parse import SplitResult, urlsplit
 
+from requests import PreparedRequest
+from requests.exceptions import RequestException
 from urllib3.exceptions import LocationParseError
 from urllib3.util import parse_url
 
@@ -92,19 +94,27 @@ def parse_cluster_uri(uri: str) -> ParsedClusterUri:
     except ValueError:
         raise _invalid("it has an invalid port") from None
 
-    # SplitResult.hostname already normalizes case without changing an IPv6 scope ID.
+    # SplitResult.hostname already normalizes case without changing an IPv6 scope ID. The scope delimiter is written as a
+    # literal "%" because urllib3 decodes "%25" while aiohttp/yarl does not, so only that form reaches both transports alike.
+    if ":" in hostname:
+        hostname = hostname.replace("%25", "%", 1)
     parsed = ParsedClusterUri(parts.scheme, hostname, port, parts.path)
 
-    # Defence in depth: the HTTP transport (requests) parses with urllib3, so both parsers must agree on the authority.
+    # Defence in depth: the HTTP transport (requests) parses with urllib3, so both parsers must agree on the authority,
+    # both as written and as requests prepares the canonical form that is actually sent.
     try:
-        transport = parse_url(uri)
-    except LocationParseError:
+        prepared = PreparedRequest()
+        prepared.prepare_url(parsed.uri, None)
+        candidates = (uri, cast(str, prepared.url))
+    except RequestException:
         raise _invalid("it is not accepted by the HTTP parser") from None
-    transport_host = (transport.host or "").strip("[]")
-    # urllib3 decodes the IPv6 scope delimiter, but the canonical URI keeps its original encoding.
-    comparable_host = hostname.replace("%25", "%", 1) if ":" in hostname else hostname
-    if transport_host != comparable_host or transport.port != parsed.port:
-        raise _invalid("its host could not be determined unambiguously")
+    for candidate in candidates:
+        try:
+            transport = parse_url(candidate)
+        except LocationParseError:
+            raise _invalid("it is not accepted by the HTTP parser") from None
+        if (transport.host or "").strip("[]") != hostname or transport.port != port:
+            raise _invalid("its host could not be determined unambiguously")
 
     return parsed
 
