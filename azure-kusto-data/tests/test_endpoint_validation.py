@@ -152,6 +152,8 @@ MALFORMED_URIS = (
         "https://kusto.attacker.example.com@somecluster.kusto.windows.net",
         "https://somecluster.kusto.windows.net\t.attacker.example.com",
         "https://somecluster.kusto.windows.net:notaport",
+        "https://somecluster.kusto.windows.net:",
+        "https://[::1]:notaport]",
         "https://somecluster．kusto.windows.net",
         "ftp://somecluster.kusto.windows.net",
     ]

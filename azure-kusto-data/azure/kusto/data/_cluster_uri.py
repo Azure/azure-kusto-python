@@ -61,10 +61,10 @@ def split_cluster_uri(uri: str) -> SplitResult:
     # Checked here rather than only in parse_cluster_uri, so that the connection-string builder rejects a password
     # fragment (e.g. "https://user:pa;ss@host" split at ";") before the rest is read as further settings.
     try:
-        port = parts.port
+        invalid_port = parts.port is None and parts.netloc.endswith(":")
     except ValueError:
-        port = None
-    if port is None and parts.netloc.rpartition("]")[2].count(":"):
+        invalid_port = True
+    if invalid_port:
         raise _invalid("it has an invalid port")
     return parts
 

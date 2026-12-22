@@ -7,6 +7,7 @@ from azure.core.tracing.decorator import distributed_trace
 from azure.core.tracing import SpanKind
 
 from azure.kusto.data import KustoClient, KustoConnectionStringBuilder, ClientRequestProperties
+from azure.kusto.data._cluster_uri import normalize_cluster_uri
 
 from ._ingest_telemetry import IngestTracingAttributes
 from .base_ingest_client import BaseIngestClient, IngestionResult, IngestionStatus
@@ -31,6 +32,8 @@ class KustoStreamingIngestClient(BaseIngestClient):
             kcsb = KustoConnectionStringBuilder(kcsb)
 
         if auto_correct_endpoint:
+            # Validate before rewriting, so a malformed data source cannot be "corrected" into a valid-looking one.
+            normalize_cluster_uri(kcsb.data_source)
             kcsb["Data Source"] = BaseIngestClient.get_query_endpoint(kcsb.data_source)
         self._kusto_client = KustoClient(kcsb)
 

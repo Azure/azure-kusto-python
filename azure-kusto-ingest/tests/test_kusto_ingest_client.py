@@ -14,9 +14,11 @@ from urllib.parse import urlparse
 import pytest
 import responses
 
+from azure.kusto.data import KustoConnectionStringBuilder
 from azure.kusto.data.data_format import DataFormat
+from azure.kusto.data.exceptions import KustoClientInvalidConnectionStringException
 
-from azure.kusto.ingest import QueuedIngestClient, IngestionProperties, IngestionStatus, _resource_manager
+from azure.kusto.ingest import KustoStreamingIngestClient, QueuedIngestClient, IngestionProperties, IngestionStatus, _resource_manager
 from azure.kusto.ingest.exceptions import KustoQueueError
 from azure.kusto.ingest.managed_streaming_ingest_client import ManagedStreamingIngestClient
 
@@ -678,3 +680,12 @@ class TestQueuedIngestClient:
         assert client._connection_datasource == "https://onebox.dev.kusto.windows.net", "Client URI was not extracted correctly from query endpoint"
 
         assert client._resource_manager._kusto_client._kusto_cluster == "https://onebox.dev.kusto.windows.net/"
+
+    # Each would be rewritten into a valid-looking URI ("...:443" or "https://ingest-:443") if validated only afterwards.
+    @pytest.mark.parametrize("data_source", ["https://somecluster.kusto.windows.net:ingest-443", "https://:443"])
+    @pytest.mark.parametrize("client_type", [QueuedIngestClient, KustoStreamingIngestClient, ManagedStreamingIngestClient])
+    def test_malformed_data_source_is_rejected_before_endpoint_correction(self, client_type, data_source):
+        kcsb = KustoConnectionStringBuilder("https://somecluster.kusto.windows.net")
+        kcsb["Data Source"] = data_source
+        with pytest.raises(KustoClientInvalidConnectionStringException):
+            client_type(kcsb)

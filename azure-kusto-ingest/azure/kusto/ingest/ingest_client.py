@@ -9,6 +9,7 @@ from azure.core.tracing import SpanKind
 from azure.storage.queue import QueueServiceClient, TextBase64EncodePolicy
 
 from azure.kusto.data import KustoClient, KustoConnectionStringBuilder
+from azure.kusto.data._cluster_uri import normalize_cluster_uri
 from azure.kusto.data._telemetry import MonitoredActivity
 from azure.kusto.data.exceptions import KustoClosedError
 
@@ -43,6 +44,8 @@ class QueuedIngestClient(BaseIngestClient):
             kcsb = KustoConnectionStringBuilder(kcsb)
 
         if auto_correct_endpoint:
+            # Validate before rewriting, so a malformed data source cannot be "corrected" into a valid-looking one.
+            normalize_cluster_uri(kcsb.data_source)
             kcsb["Data Source"] = BaseIngestClient.get_ingestion_endpoint(kcsb.data_source)
 
         self._proxy_dict: Optional[Dict[str, str]] = None
