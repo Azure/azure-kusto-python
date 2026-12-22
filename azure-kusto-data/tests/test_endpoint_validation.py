@@ -149,6 +149,8 @@ MALFORMED_URIS = (
         "https:/somecluster.kusto.windows.net",
         "HTTP:somecluster.kusto.windows.net",
         "https://user:password@somecluster.kusto.windows.net",
+        "//user:password@somecluster.kusto.windows.net",
+        "user:password@somecluster.kusto.windows.net",
         "https://kusto.attacker.example.com@somecluster.kusto.windows.net",
         "https://somecluster.kusto.windows.net\t.attacker.example.com",
         "https://somecluster.kusto.windows.net:notaport",
@@ -270,6 +272,8 @@ class TestMalformedClusterUri:
             "https://user:x;User ID=fake-password@somecluster.kusto.windows.net",
             "https://user:;User ID=fake-password@somecluster.kusto.windows.net",
             "https://user=fake-password;User ID=x@somecluster.kusto.windows.net",
+            "https:user=fake-password;User ID=x@somecluster.kusto.windows.net",
+            "https://user:0;User ID=fake-password@somecluster.kusto.windows.net",
         ],
     )
     def test_password_split_before_string_keyword_is_rejected_at_the_uri(self, connection_string):

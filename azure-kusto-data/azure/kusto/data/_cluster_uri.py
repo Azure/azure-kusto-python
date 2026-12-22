@@ -149,6 +149,8 @@ def _parse_if_absolute(uri: Optional[str]) -> Optional[ParsedClusterUri]:
         return parse_cluster_uri(uri)
     if _has_forbidden_characters(uri):
         raise _invalid("it contains a backslash, whitespace, control or non-ASCII character")
+    if uri.startswith("//") or "@" in uri:
+        raise _invalid("an authority or user information without an http(s) scheme is not allowed")
     # Without "://" there is no authority, and HTTP transports refuse to send the request at all, so legacy
     # scheme-less data sources (e.g. "localhost") are kept as-is.
     return None

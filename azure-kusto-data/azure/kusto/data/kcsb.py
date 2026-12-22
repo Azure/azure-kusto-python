@@ -2,7 +2,7 @@ import dataclasses
 from enum import unique, Enum
 from typing import Union, Callable, Coroutine, Optional, Tuple, List, Any, ClassVar
 
-from ._cluster_uri import split_cluster_uri
+from ._cluster_uri import normalize_cluster_uri, split_cluster_uri
 from ._string_utils import assert_string_is_not_empty
 from ._token_providers import DeviceCallbackType
 from .client_details import ClientDetails
@@ -656,6 +656,10 @@ class KustoConnectionStringBuilder:
         return ";".join(["{0}={1}".format(word.value, kcsb_as_dict[word]) for word in SupportedKeywords if word in kcsb_as_dict])
 
     def _parse_data_source(self, data_source: str):
+        # Fully validated here, not only when a client is created: a first fragment that is not a valid cluster URI may
+        # be part of a password split at ";", and must be rejected before the rest is read as further settings.
+        if data_source:
+            normalize_cluster_uri(data_source)
         url = split_cluster_uri(data_source)
         if not url.netloc:
             return
