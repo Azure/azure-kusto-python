@@ -153,6 +153,10 @@ MALFORMED_URIS = (
         "https://somecluster.kusto.windows.net\t.attacker.example.com",
         "https://somecluster.kusto.windows.net:notaport",
         "https://somecluster.kusto.windows.net:",
+        # requests drops ":0" and would connect to 443, while aiohttp would use port 0.
+        "https://somecluster.kusto.windows.net:0",
+        "https://somecluster.kusto.windows.net /db",
+        "https://somecluster.kusto.wíndows.net/db",
         "https://[::1]:notaport]",
         "https://somecluster．kusto.windows.net",
         "ftp://somecluster.kusto.windows.net",
@@ -242,6 +246,12 @@ class TestMalformedClusterUri:
     def test_equals_in_raw_uri_is_not_a_connection_string_keyword(self):
         kcsb = KustoConnectionStringBuilder(TRUSTED_HOST + "/db?option=value")
         assert kcsb.initial_catalog == "db"
+
+    @pytest.mark.parametrize("database", ["Sales Reports", "Salés"])
+    def test_database_path_may_contain_spaces_and_non_ascii(self, database):
+        kcsb = KustoConnectionStringBuilder(f"{TRUSTED_HOST}/{database}")
+        assert (kcsb.data_source, kcsb.initial_catalog) == (TRUSTED_HOST, database)
+        assert normalize_cluster_uri(f"{TRUSTED_HOST}/a/{database}") == f"{TRUSTED_HOST}/a/{database}"
 
     @pytest.mark.parametrize("prefix", ["", "Data Source="])
     @pytest.mark.parametrize("password_start", ["=", "x", "", "1"])

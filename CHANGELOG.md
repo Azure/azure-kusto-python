@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Security
-- Cluster URIs are now parsed strictly and canonicalized once, so trusted-endpoint validation, token acquisition, cloud metadata lookup and HTTP requests all use the same host. URIs containing backslashes, user information, whitespace, control or non-ASCII characters, or an invalid port now raise `KustoClientInvalidConnectionStringException` when the client is created.
+- Cluster URIs are now parsed strictly and canonicalized once, so trusted-endpoint validation, token acquisition, cloud metadata lookup and HTTP requests all use the same host. URIs containing backslashes, control characters or user information, whitespace or non-ASCII characters in the host, or an invalid port now raise `KustoClientInvalidConnectionStringException` when the client is created.
 - Ingest clients validate the data source before endpoint auto-correction, so a malformed URI is rejected rather than rewritten into a valid one. This release of `azure-kusto-ingest` requires the matching `azure-kusto-data` release.
 
 ## [7.1.0] - 2026-12-18

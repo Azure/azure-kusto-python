@@ -46,16 +46,25 @@ def _invalid(reason: str) -> KustoClientInvalidConnectionStringException:
 
 
 def _has_forbidden_characters(value: str) -> bool:
-    return any(c == "\\" or c.isspace() or ord(c) < 0x20 or ord(c) == 0x7F or not c.isascii() for c in value)
+    return _has_backslash_or_control_characters(value) or any(c.isspace() or not c.isascii() for c in value)
+
+
+def _has_backslash_or_control_characters(value: str) -> bool:
+    return any(c == "\\" or ord(c) < 0x20 or ord(c) == 0x7F for c in value)
 
 
 def split_cluster_uri(uri: str) -> SplitResult:
-    if _has_forbidden_characters(uri):
-        raise _invalid("it contains a backslash, whitespace, control or non-ASCII character")
+    # URL parsers strip or reinterpret backslashes and control characters differently, so they are rejected anywhere.
+    # Spaces and non-ASCII characters only matter in the authority: in a path (e.g. a database name) both HTTP
+    # transports percent-encode them identically.
+    if _has_backslash_or_control_characters(uri):
+        raise _invalid("it contains a backslash or control character")
     try:
         parts = urlsplit(uri)
     except ValueError:
         raise _invalid("it has an invalid authority") from None
+    if _has_forbidden_characters(parts.netloc):
+        raise _invalid("its host contains whitespace or a non-ASCII character")
     if "@" in parts.netloc:
         raise _invalid("user information is not allowed")
     # Checked here rather than only in parse_cluster_uri, so that the connection-string builder rejects a password
