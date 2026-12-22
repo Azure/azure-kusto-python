@@ -83,7 +83,7 @@ class KustoTrustedEndpoints:
         """
         if "://" in endpoint:
             hostname = parse_cluster_uri(endpoint).hostname
-        elif is_valid_hostname(endpoint):
+        elif endpoint == "[::1]" or is_valid_hostname(endpoint):
             hostname = endpoint
         else:
             raise KustoClientInvalidConnectionStringException(

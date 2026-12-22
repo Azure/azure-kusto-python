@@ -83,6 +83,8 @@ def parse_cluster_uri(uri: str) -> ParsedClusterUri:
     hostname = parts.hostname
     if not hostname or not is_valid_hostname(hostname):
         raise _invalid("it has an invalid host")
+    if parts.netloc.startswith("[") and ":" not in hostname:
+        raise _invalid("it has an invalid IPv6 host")
 
     try:
         port = parts.port
@@ -94,11 +96,13 @@ def parse_cluster_uri(uri: str) -> ParsedClusterUri:
 
     # Defence in depth: the HTTP transport (requests) parses with urllib3, so both parsers must agree on the authority.
     try:
-        transport = parse_url(parsed.uri)
+        transport = parse_url(uri)
     except LocationParseError:
         raise _invalid("it is not accepted by the HTTP parser") from None
     transport_host = (transport.host or "").strip("[]")
-    if transport_host != parsed.hostname or transport.port != parsed.port:
+    # urllib3 decodes the IPv6 scope delimiter, but the canonical URI keeps its original encoding.
+    comparable_host = hostname.replace("%25", "%", 1) if ":" in hostname else hostname
+    if transport_host != comparable_host or transport.port != parsed.port:
         raise _invalid("its host could not be determined unambiguously")
 
     return parsed
@@ -107,7 +111,7 @@ def parse_cluster_uri(uri: str) -> ParsedClusterUri:
 def _parse_if_absolute(uri: Optional[str]) -> Optional[ParsedClusterUri]:
     if not uri:
         raise _invalid("it is empty")
-    if "://" in uri:
+    if "://" in uri or uri.lower().startswith(("http:", "https:")):
         return parse_cluster_uri(uri)
     if _has_forbidden_characters(uri):
         raise _invalid("it contains a backslash, whitespace, control or non-ASCII character")
