@@ -165,7 +165,7 @@ class KustoConnectionStringBuilder:
             value_stripped = value.strip()
             if keyword.is_str_type():
                 if keyword.name == SupportedKeywords.DATA_SOURCE:
-                    data_source = value.strip(" ").rstrip("/")
+                    data_source = value_stripped.rstrip("/")
                     self[keyword.name] = data_source
                     self._parse_data_source(data_source)
                 elif keyword.name == SupportedKeywords.TRACE_USER_NAME:
@@ -194,7 +194,7 @@ class KustoConnectionStringBuilder:
         if keyword.is_str_type():
             if not isinstance(value, str):
                 raise TypeError("Expected a string for the connection-string keyword.")
-            self._internal_dict[keyword.name] = value.strip(" ") if keyword.name == SupportedKeywords.DATA_SOURCE else value.strip()
+            self._internal_dict[keyword.name] = value.strip()
         elif keyword.is_bool_type():
             if not isinstance(value, bool):
                 raise TypeError("Expected %s to be bool" % key)

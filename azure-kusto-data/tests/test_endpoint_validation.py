@@ -131,8 +131,9 @@ MALFORMED_AUTHORITIES = [
     "https://[::1",
     "https://[not-an-ip]",
     "https://somecluster.kusto.windows.net\t/db",
-    "https://somecluster.kusto.windows.net\n",
 ]
+
+TRIMMABLE_WHITESPACE_URIS = ["https://somecluster.kusto.windows.net\n"]
 
 MALFORMED_URIS = (
     PARSER_DIFFERENTIAL_URIS
@@ -196,12 +197,12 @@ class TestMalformedClusterUri:
         with pytest.raises(KustoClientInvalidConnectionStringException):
             AsyncKustoClient(kcsb)
 
-    @pytest.mark.parametrize("cluster", MALFORMED_URIS)
+    @pytest.mark.parametrize("cluster", [*MALFORMED_URIS, *TRIMMABLE_WHITESPACE_URIS])
     def test_rejected_by_direct_validation(self, cluster):
         with pytest.raises(KustoClientInvalidConnectionStringException):
             well_known_kusto_endpoints.validate_trusted_endpoint(cluster, "https://login.microsoftonline.com")
 
-    @pytest.mark.parametrize("cluster", [PARSER_DIFFERENTIAL_URIS[0], *MALFORMED_AUTHORITIES])
+    @pytest.mark.parametrize("cluster", [PARSER_DIFFERENTIAL_URIS[0], *MALFORMED_AUTHORITIES, *TRIMMABLE_WHITESPACE_URIS])
     def test_rejected_by_cloud_metadata_lookup(self, cluster):
         with patch("requests.get") as mock_get:
             with pytest.raises(KustoClientInvalidConnectionStringException):
@@ -235,6 +236,23 @@ class TestMalformedClusterUri:
     def test_equals_in_raw_uri_is_not_a_connection_string_keyword(self):
         kcsb = KustoConnectionStringBuilder(TRUSTED_HOST + "/db?option=value")
         assert kcsb.initial_catalog == "db"
+
+    @pytest.mark.parametrize("whitespace", ["\n", "\r", "\t"])
+    @pytest.mark.parametrize("construction", ["raw", "connection_string", "assignment"])
+    def test_data_source_trims_surrounding_whitespace(self, whitespace, construction):
+        data_source = f"{whitespace}{TRUSTED_HOST}/db{whitespace}"
+        if construction == "raw":
+            kcsb = KustoConnectionStringBuilder(data_source)
+        elif construction == "connection_string":
+            kcsb = KustoConnectionStringBuilder("Data Source=" + data_source)
+        else:
+            kcsb = KustoConnectionStringBuilder(TRUSTED_HOST)
+            kcsb["Data Source"] = data_source
+
+        expected_data_source = TRUSTED_HOST + "/db" if construction == "assignment" else TRUSTED_HOST
+        assert kcsb.data_source == expected_data_source
+        if construction != "assignment":
+            assert kcsb.initial_catalog == "db"
 
     @pytest.mark.parametrize(
         "cluster, expected_cluster, expected_kusto_uri",
