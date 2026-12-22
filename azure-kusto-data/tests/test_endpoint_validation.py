@@ -17,7 +17,7 @@ from azure.kusto.data import KustoClient, KustoConnectionStringBuilder
 from azure.kusto.data._cloud_settings import CloudSettings
 from azure.kusto.data._cluster_uri import parse_cluster_uri
 from azure.kusto.data.aio import KustoClient as AsyncKustoClient
-from azure.kusto.data.exceptions import KustoClientInvalidConnectionStringException
+from azure.kusto.data.exceptions import KustoClientInvalidConnectionStringException, KustoNetworkError
 from azure.kusto.data.kusto_trusted_endpoints import MatchRule, well_known_kusto_endpoints
 
 UNTRUSTED_HOST = "https://kusto.attacker.example.com"
@@ -255,3 +255,24 @@ class TestMalformedClusterUri:
     @pytest.mark.parametrize("endpoint", ["localhost", "127.0.0.1", "::1", "[::1]"])
     def test_bare_loopback_hostname_still_trusted(self, endpoint):
         well_known_kusto_endpoints.validate_trusted_endpoint(endpoint, "https://login.microsoftonline.com")
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        "cluster, expected_host, expected_port",
+        [
+            ("https://SomeCluster.Kusto.Windows.Net/db", "somecluster.kusto.windows.net", 443),
+            ("https://[FE80::1%EnP0S3]:8080/db", "fe80::1%EnP0S3", 8080),
+            ("https://[FE80::1%25EnP0S3]:8080/db", "fe80::1%25EnP0S3", 8080),
+        ],
+    )
+    async def test_async_transport_uses_canonical_authority(self, cluster, expected_host, expected_port):
+        stop_before_connecting = RuntimeError("No socket is needed for this test")
+        async with AsyncKustoClient(cluster) as client:
+            with patch("aiohttp.TCPConnector.connect", side_effect=stop_before_connecting) as connect:
+                with pytest.raises(KustoNetworkError) as error:
+                    await client.execute_query("db", "print 1")
+        assert error.value.__cause__ is stop_before_connecting
+        connect.assert_awaited_once()
+        request = connect.call_args.args[0]
+        assert (request.url.raw_host, request.url.port) == (expected_host, expected_port)
+        assert request.url.path == "/v2/rest/query"
