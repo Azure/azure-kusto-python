@@ -247,6 +247,8 @@ class TestMalformedClusterUri:
             "https://user:=;fake-password@somecluster.kusto.windows.net",
             "https://user:x;fake-password;y@somecluster.kusto.windows.net",
             "https://user:=;fake-password=y@somecluster.kusto.windows.net",
+            "https://user:=;Fed=fake-password@somecluster.kusto.windows.net",
+            "https://user:=;SendX5c=fake-password@somecluster.kusto.windows.net",
             "Data Source=https://user:=;fake-password@somecluster.kusto.windows.net",
         ],
     )

@@ -190,7 +190,8 @@ class KustoConnectionStringBuilder:
                 elif value_stripped in ["False", "false"]:
                     self[keyword.name] = False
                 else:
-                    raise KeyError("Expected aad federated security to be bool. Recieved %s" % value)
+                    # The value is not echoed, since it may be a password fragment split from a cluster URI's user information.
+                    raise KeyError(f"Expected {keyword.name.value} to be 'true' or 'false'")
 
         if self.initial_catalog is None:
             self.initial_catalog = self.DEFAULT_DATABASE_NAME
