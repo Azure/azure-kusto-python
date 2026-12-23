@@ -163,14 +163,19 @@ Authorize this pipeline to use the group in Azure DevOps Library > Pipeline perm
 Configure these variables in the group:
 
 - `TEST_DATABASE` and `ENGINE_CONNECTION_STRING` are required.
-- Optional non-secret `TEST_EXPECTED_PRINCIPAL_FQN` overrides the authenticated principal in the database-principals test.
 - Secret `TEST_BLOB` (a blob SAS URI for `dataset.csv`) enables blob-ingestion coverage.
 - `APPLICATION_INSIGHTS_ENGINE_CONNECTION_STRING` enables Application Insights coverage;
   `APPLICATION_INSIGHTS_TEST_DATABASE` is required when that connection string is configured.
 
 The YAML explicitly maps these group variables into the test process environment,
 including variables marked secret. Missing required inputs fail with an error.
-Missing optional inputs generate warnings and disable their related coverage.
+Missing optional inputs listed above generate warnings and may skip the related tests.
+
+To override the principal used by the database-principals test, set `TEST_EXPECTED_PRINCIPAL_FQN`
+as a non-secret group variable. [Azure Pipelines exposes non-secret variables as environment variables](https://learn.microsoft.com/en-us/azure/devops/pipelines/process/variables?view=azure-devops#environment-variables)
+without an explicit YAML mapping. When unset or empty, the test uses the authenticated principal
+without a warning and still runs.
+
 Trusted builds authenticate through the `kusto-connectors-arm-sc` service connection,
 whose identity needs access to both the Kusto test database and the Application Insights resource.
 Authorize the pipeline to use this service connection and configure its workload identity

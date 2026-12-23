@@ -7,6 +7,7 @@ import json
 import os
 import platform
 import random
+from collections.abc import Iterator
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from ipaddress import IPv4Address
@@ -14,7 +15,6 @@ from pathlib import Path
 from ssl import PROTOCOL_TLS_SERVER, SSLContext, TLSVersion
 from threading import Thread
 from typing import Optional, ClassVar, Callable
-from collections.abc import Iterator
 from urllib.parse import urljoin, urlsplit
 
 import pytest

@@ -13,7 +13,6 @@ import sys
 import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
 from unittest.mock import AsyncMock, Mock
 from requests import Response
 from azure.identity import DefaultAzureCredential
@@ -334,7 +333,7 @@ class TestE2E:
             await self.drop_table(table)
 
     @pytest.mark.asyncio
-    async def test_managed_ingest_from_file_sizes(self, tmp_path: Path):
+    async def test_managed_ingest_from_file_sizes(self, tmp_path: pathlib.Path):
         table = await self.init_table("managed_ingest_from_file_sizes")
         try:
             properties = IngestionProperties(self.test_db, table, data_format=DataFormat.CSV, flush_immediately=True)
