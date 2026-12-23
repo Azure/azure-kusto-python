@@ -342,32 +342,44 @@ class TestE2E:
                 row = next(csv.reader(file))
             random_data = random.Random(0)
             next_row_number = 0
+            expected_row_numbers: list[int] = []
             streaming_limit = 4 * 1024 * 1024
             for name, row_count, expected_status in (
                 ("small", 2, IngestionStatus.SUCCESS),
-                ("medium", 2500, IngestionStatus.SUCCESS),
+                ("oversized_uncompressed", 2500, None),
+                ("medium", 4500, IngestionStatus.QUEUED),
                 ("large", 6500, IngestionStatus.QUEUED),
             ):
                 path = tmp_path / f"{name}.csv.gz"
+                row_numbers = range(next_row_number, next_row_number + row_count)
                 with gzip.open(path, "wb") as compressed, io.TextIOWrapper(compressed, encoding="utf-8", newline="") as file:
                     writer = csv.writer(file)
-                    for _ in range(row_count):
-                        row[0] = str(next_row_number)
+                    for row_number in row_numbers:
+                        row[0] = str(row_number)
                         row[14] = random_data.randbytes(1024).hex()
                         writer.writerow(row)
-                        next_row_number += 1
                     file.flush()
                     uncompressed_size = compressed.tell()
+                next_row_number += row_count
 
-                # The medium fixture crosses the limit only before compression.
                 assert (uncompressed_size > streaming_limit) == (name != "small"), name
                 assert (path.stat().st_size > streaming_limit) == (expected_status == IngestionStatus.QUEUED), name
-                result = self.managed_streaming_ingest_client.ingest_from_file(str(path), properties)
-                assert result.status == expected_status, name
+                if expected_status is None:
+                    # The compressed payload takes the streaming path, but Kusto rejects its uncompressed size.
+                    with pytest.raises(KustoApiError) as error:
+                        self.managed_streaming_ingest_client.ingest_from_file(str(path), properties)
+                    response = error.value.get_raw_http_response()
+                    assert isinstance(response, Response) and response.status_code == 413
+                    error_type = error.value.get_api_error().type
+                    assert error_type is not None and error_type.endswith("StreamingIngestionRequestDataTooLargeException")
+                else:
+                    result = self.managed_streaming_ingest_client.ingest_from_file(str(path), properties)
+                    assert result.status == expected_status, name
+                    expected_row_numbers.extend(row_numbers)
 
-            await self.assert_rows_added(table, next_row_number, timeout=180)
+            await self.assert_rows_added(table, len(expected_row_numbers), timeout=180)
             result = self.client.execute_query(self.test_db, f"{table} | project rownumber | order by rownumber asc")
-            assert [row["rownumber"] for row in result.primary_results[0]] == list(range(next_row_number))
+            assert [row["rownumber"] for row in result.primary_results[0]] == expected_row_numbers
         finally:
             await self.drop_table(table)
 
