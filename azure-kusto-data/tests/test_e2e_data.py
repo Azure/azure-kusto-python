@@ -11,7 +11,7 @@ from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from ipaddress import IPv4Address
 from pathlib import Path
-from ssl import PROTOCOL_TLS_SERVER, SSLContext
+from ssl import PROTOCOL_TLS_SERVER, SSLContext, TLSVersion
 from threading import Thread
 from typing import Optional, ClassVar, Callable
 from collections.abc import Iterator
@@ -114,6 +114,7 @@ def _proxy_tls_context(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> SSLCo
     key_path.write_bytes(key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
     monkeypatch.setenv("REQUESTS_CA_BUNDLE", str(cert_path))
     context = SSLContext(PROTOCOL_TLS_SERVER)
+    context.minimum_version = TLSVersion.TLSv1_2
     context.load_cert_chain(cert_path, key_path)
     return context
 

@@ -377,7 +377,7 @@ class TestE2E:
                     self.managed_streaming_ingest_client.ingest_from_stream(stream, properties)
             service_error = error.value.get_api_error()
             assert service_error.permanent
-            assert service_error.type.endswith("StreamingIngestionPolicyNotEnabledException")
+            assert service_error.type is not None and service_error.type.endswith("StreamingIngestionPolicyNotEnabledException")
         finally:
             await self.drop_table(table)
 
