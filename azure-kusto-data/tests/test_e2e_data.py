@@ -86,7 +86,7 @@ def test_nullable_query_parameter(e2e_query_client: tuple[KustoClient, str], par
 def test_show_database_principals(e2e_query_client: tuple[KustoClient, str]):
     client, database = e2e_query_client
     principal = get_env("TEST_EXPECTED_PRINCIPAL_FQN", optional=True)
-    if principal is None:
+    if not principal:
         principal = client.execute_query(database, "print PrincipalFQN = current_principal()").primary_results[0][0]["PrincipalFQN"]
 
     result = client.execute_mgmt(database, f".show database [{json.dumps(database)}] principals")

@@ -342,22 +342,26 @@ class TestE2E:
                 row = next(csv.reader(file))
             random_data = random.Random(0)
             next_row_number = 0
+            streaming_limit = 4 * 1024 * 1024
             for name, row_count, expected_status in (
                 ("small", 2, IngestionStatus.SUCCESS),
-                ("medium", 4500, IngestionStatus.QUEUED),
+                ("medium", 2500, IngestionStatus.SUCCESS),
                 ("large", 6500, IngestionStatus.QUEUED),
             ):
                 path = tmp_path / f"{name}.csv.gz"
-                with gzip.open(path, "wt", encoding="utf-8", newline="") as file:
+                with gzip.open(path, "wb") as compressed, io.TextIOWrapper(compressed, encoding="utf-8", newline="") as file:
                     writer = csv.writer(file)
                     for _ in range(row_count):
                         row[0] = str(next_row_number)
                         row[14] = random_data.randbytes(1024).hex()
                         writer.writerow(row)
                         next_row_number += 1
+                    file.flush()
+                    uncompressed_size = compressed.tell()
 
-                # Managed streaming routes on the compressed size, not the original CSV size.
-                assert (path.stat().st_size > 4 * 1024 * 1024) == (expected_status == IngestionStatus.QUEUED)
+                # The medium fixture crosses the limit only before compression.
+                assert (uncompressed_size > streaming_limit) == (name != "small"), name
+                assert (path.stat().st_size > streaming_limit) == (expected_status == IngestionStatus.QUEUED), name
                 result = self.managed_streaming_ingest_client.ingest_from_file(str(path), properties)
                 assert result.status == expected_status, name
 
