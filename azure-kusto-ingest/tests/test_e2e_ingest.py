@@ -1,6 +1,8 @@
 # Copyright (c) Microsoft Corporation.
 # Licensed under the MIT License
 import asyncio
+import csv
+import gzip
 import io
 import os
 import pathlib
@@ -10,6 +12,7 @@ import random
 import sys
 import time
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import AsyncMock, Mock
 from requests import Response
 from azure.identity import DefaultAzureCredential
@@ -19,7 +22,7 @@ from azure.kusto.data.env_utils import get_env, prepare_app_key_auth
 from azure.kusto.data import KustoClient, KustoConnectionStringBuilder
 from azure.kusto.data.aio import KustoClient as AsyncKustoClient
 from azure.kusto.data.data_format import DataFormat, IngestionMappingKind
-from azure.kusto.data.exceptions import KustoServiceError
+from azure.kusto.data.exceptions import KustoApiError, KustoServiceError
 from azure.kusto.ingest import (
     QueuedIngestClient,
     KustoStreamingIngestClient,
@@ -36,6 +39,7 @@ from azure.kusto.ingest import (
     ManagedStreamingIngestClient,
 )
 from azure.kusto.ingest._resource_manager import _ResourceUri
+from azure.kusto.ingest.base_ingest_client import IngestionStatus
 
 
 @pytest.fixture(params=["ManagedStreaming", "NormalClient"])
@@ -211,7 +215,7 @@ class TestE2E:
         cls.managed_streaming_ingest_client.close()
 
     @classmethod
-    async def init_table(cls, test_name: str) -> str:
+    async def init_table(cls, test_name: str, *, streaming_enabled: bool = True) -> str:
         table_name = f"{cls.test_table}_{test_name}_{str(int(time.time()))}_{random.randint(1, 100000)}"
         async with await cls.get_async_client() as async_client:
             await async_client.execute(
@@ -220,7 +224,8 @@ class TestE2E:
             )
             await async_client.execute(cls.test_db, f".create table {table_name} ingestion json mapping 'JsonMapping' {cls.table_json_mapping_reference()}")
 
-            await async_client.execute(cls.test_db, f".alter table {table_name} policy streamingingestion enable ")
+            policy_state = "enable" if streaming_enabled else "disable"
+            await async_client.execute(cls.test_db, f".alter table {table_name} policy streamingingestion {policy_state}")
 
             # Clear the cache to guarantee that subsequent streaming ingestion requests incorporate database and table schema changes
             # See https://docs.microsoft.com/azure/data-explorer/kusto/management/data-ingestion/clear-schema-cache-command
@@ -313,6 +318,99 @@ class TestE2E:
                 client.ingest_from_file(f, csv_ingest_props)
 
             await self.assert_rows_added(table, 20)
+        finally:
+            await self.drop_table(table)
+
+    @pytest.mark.asyncio
+    async def test_managed_ingest_from_file(self):
+        table = await self.init_table("managed_ingest_from_file")
+        try:
+            properties = IngestionProperties(self.test_db, table, data_format=DataFormat.CSV)
+            result = self.managed_streaming_ingest_client.ingest_from_file(self.csv_file_path, properties)
+            assert result.status == IngestionStatus.SUCCESS
+            await self.assert_rows_added(table, 10)
+        finally:
+            await self.drop_table(table)
+
+    @pytest.mark.asyncio
+    async def test_managed_ingest_from_file_sizes(self, tmp_path: pathlib.Path):
+        table = await self.init_table("managed_ingest_from_file_sizes")
+        try:
+            properties = IngestionProperties(self.test_db, table, data_format=DataFormat.CSV, flush_immediately=True)
+            with open(self.csv_file_path, encoding="utf-8", newline="") as file:
+                row = next(csv.reader(file))
+            random_data = random.Random(0)
+            next_row_number = 0
+            expected_row_numbers: list[int] = []
+            streaming_limit = 4 * 1024 * 1024
+            for name, row_count, expected_status in (
+                ("small", 2, IngestionStatus.SUCCESS),
+                ("oversized_uncompressed", 2500, None),
+                ("medium", 4500, IngestionStatus.QUEUED),
+                ("large", 6500, IngestionStatus.QUEUED),
+            ):
+                path = tmp_path / f"{name}.csv.gz"
+                row_numbers = range(next_row_number, next_row_number + row_count)
+                with gzip.open(path, "wb") as compressed, io.TextIOWrapper(compressed, encoding="utf-8", newline="") as file:
+                    writer = csv.writer(file)
+                    for row_number in row_numbers:
+                        row[0] = str(row_number)
+                        row[14] = random_data.randbytes(1024).hex()
+                        writer.writerow(row)
+                    file.flush()
+                    uncompressed_size = compressed.tell()
+                next_row_number += row_count
+
+                assert (uncompressed_size > streaming_limit) == (name != "small"), name
+                assert (path.stat().st_size > streaming_limit) == (expected_status == IngestionStatus.QUEUED), name
+                if expected_status is None:
+                    # The compressed payload takes the streaming path, but Kusto rejects its uncompressed size.
+                    with pytest.raises(KustoApiError) as error:
+                        self.managed_streaming_ingest_client.ingest_from_file(str(path), properties)
+                    response = error.value.get_raw_http_response()
+                    assert isinstance(response, Response) and response.status_code == 413
+                    error_type = error.value.get_api_error().type
+                    assert error_type is not None and error_type.endswith("StreamingIngestionRequestDataTooLargeException")
+                else:
+                    result = self.managed_streaming_ingest_client.ingest_from_file(str(path), properties)
+                    assert result.status == expected_status, name
+                    expected_row_numbers.extend(row_numbers)
+
+            await self.assert_rows_added(table, len(expected_row_numbers), timeout=180)
+            result = self.client.execute_query(self.test_db, f"{table} | project rownumber | order by rownumber asc")
+            assert [row["rownumber"] for row in result.primary_results[0]] == expected_row_numbers
+        finally:
+            await self.drop_table(table)
+
+    @pytest.mark.asyncio
+    async def test_managed_ingest_rejects_disabled_streaming(self):
+        table = await self.init_table("managed_ingest_disabled_streaming", streaming_enabled=False)
+        try:
+            properties = IngestionProperties(self.test_db, table, data_format=DataFormat.CSV)
+            with open(self.csv_file_path, "rb") as stream:
+                with pytest.raises(KustoApiError) as error:
+                    self.managed_streaming_ingest_client.ingest_from_stream(stream, properties)
+            service_error = error.value.get_api_error()
+            assert service_error.permanent
+            assert service_error.type is not None and service_error.type.endswith("StreamingIngestionPolicyNotEnabledException")
+        finally:
+            await self.drop_table(table)
+
+    @pytest.mark.asyncio
+    async def test_managed_ingest_parallel_streams_visible_after_close(self):
+        table = await self.init_table("managed_ingest_parallel_streams")
+        try:
+            properties = IngestionProperties(self.test_db, table, data_format=DataFormat.CSV, flush_immediately=True)
+
+            def ingest() -> IngestionStatus:
+                with ManagedStreamingIngestClient(self.engine_kcsb_from_env(), self.dm_kcsb_from_env()) as client:
+                    with open(self.csv_file_path, "rb") as stream:
+                        return client.ingest_from_stream(stream, properties).status
+
+            with ThreadPoolExecutor(max_workers=3) as executor:
+                submissions = [executor.submit(ingest) for _ in range(3)]
+                assert all(submission.result() in (IngestionStatus.SUCCESS, IngestionStatus.QUEUED) for submission in submissions)
+            await self.assert_rows_added(table, 30)
         finally:
             await self.drop_table(table)
 

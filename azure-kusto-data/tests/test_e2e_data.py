@@ -7,19 +7,30 @@ import json
 import os
 import platform
 import random
-from datetime import datetime
+from collections.abc import Iterator
+from datetime import datetime, timedelta, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from ipaddress import IPv4Address
+from pathlib import Path
+from ssl import PROTOCOL_TLS_SERVER, SSLContext, TLSVersion
+from threading import Thread
 from typing import Optional, ClassVar, Callable
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlsplit
 
 import pytest
 from azure.identity import DefaultAzureCredential
-from azure.kusto.data import KustoClient, KustoConnectionStringBuilder
+from azure.kusto.data import ClientRequestProperties, KustoClient, KustoConnectionStringBuilder
 from azure.kusto.data._cloud_settings import CloudSettings
 from azure.kusto.data._models import WellKnownDataSet
 from azure.kusto.data.aio import KustoClient as AsyncKustoClient
 from azure.kusto.data.env_utils import get_env, set_env, prepare_app_key_auth
-from azure.kusto.data.exceptions import KustoServiceError
+from azure.kusto.data.exceptions import KustoNetworkError, KustoServiceError
 from azure.kusto.data.streaming_response import FrameType
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.x509.oid import NameOID
+from requests.exceptions import ProxyError
 
 
 @pytest.fixture(scope="module")
@@ -32,6 +43,121 @@ def event_loop_policy(request):
 @pytest.fixture(params=["ManagedStreaming", "NormalClient"])
 def is_managed_streaming(request):
     return request.param == "ManagedStreaming"
+
+
+@pytest.fixture(scope="module")
+def e2e_query_client() -> Iterator[tuple[KustoClient, str]]:
+    prepare_app_key_auth(optional=True)
+    with DefaultAzureCredential(exclude_interactive_browser_credential=False) as credential:
+        kcsb = KustoConnectionStringBuilder.with_azure_token_credential(get_env("ENGINE_CONNECTION_STRING"), credential)
+        with KustoClient(kcsb) as client:
+            yield client, get_env("TEST_DATABASE")
+
+
+@pytest.mark.parametrize(
+    ("parameter_type", "non_null"),
+    [
+        ("bool", "true"),
+        ("datetime", "datetime(2020-01-01)"),
+        ("real", "real(1.25)"),
+        ("guid", "guid(00000000-0000-0000-0000-000000000001)"),
+        ("int", "int(42)"),
+        ("long", "long(2147483648)"),
+        ("timespan", "timespan(1h)"),
+    ],
+)
+def test_nullable_query_parameter(e2e_query_client: tuple[KustoClient, str], parameter_type: str, non_null: str):
+    client, database = e2e_query_client
+    null = f"{parameter_type}(null)"
+    query = f"""
+        declare query_parameters(p:{parameter_type});
+        datatable(Id:int, Value:{parameter_type})[1, {null}, 2, {non_null}, 3, {null}]
+        | where (isnull(p) and isnull(Value)) or Value == p
+        | order by Id asc
+        | project Id
+    """
+    for bound_value, expected_ids in ((null, [1, 3]), (non_null, [2])):
+        properties = ClientRequestProperties()
+        properties.set_parameter("p", bound_value)
+        result = client.execute_query(database, query, properties)
+        assert [row["Id"] for row in result.primary_results[0]] == expected_ids
+
+
+def test_show_database_principals(e2e_query_client: tuple[KustoClient, str]):
+    client, database = e2e_query_client
+    principal = get_env("TEST_EXPECTED_PRINCIPAL_FQN", optional=True)
+    if not principal:
+        principal = client.execute_query(database, "print PrincipalFQN = current_principal()").primary_results[0][0]["PrincipalFQN"]
+
+    result = client.execute_mgmt(database, f".show database [{json.dumps(database)}] principals")
+    assert principal in {row["PrincipalFQN"] for row in result.primary_results[0]}, "Expected principal is not assigned a role on the E2E database"
+
+
+def _proxy_tls_context(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> SSLContext:
+    key = ec.generate_private_key(ec.SECP256R1())
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Kusto E2E loopback proxy")])
+    now = datetime.now(timezone.utc)
+    cert = (
+        x509.CertificateBuilder()
+        .subject_name(name)
+        .issuer_name(name)
+        .public_key(key.public_key())
+        .serial_number(x509.random_serial_number())
+        .not_valid_before(now - timedelta(minutes=1))
+        .not_valid_after(now + timedelta(hours=1))
+        .add_extension(x509.SubjectAlternativeName([x509.IPAddress(IPv4Address("127.0.0.1"))]), critical=False)
+        .sign(key, hashes.SHA256())
+    )
+    cert_path = tmp_path / "proxy-cert.pem"
+    key_path = tmp_path / "proxy-key.pem"
+    cert_path.write_bytes(cert.public_bytes(serialization.Encoding.PEM))
+    key_path.write_bytes(key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
+    monkeypatch.setenv("REQUESTS_CA_BUNDLE", str(cert_path))
+    context = SSLContext(PROTOCOL_TLS_SERVER)
+    context.minimum_version = TLSVersion.TLSv1_2
+    context.load_cert_chain(cert_path, key_path)
+    return context
+
+
+@pytest.mark.parametrize("proxy_scheme", ["http", "https"])
+def test_management_command_uses_proxy(proxy_scheme: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    cluster = get_env("ENGINE_CONNECTION_STRING")
+    database = get_env("TEST_DATABASE")
+    target = urlsplit(cluster)
+    assert target.scheme == "https" and target.hostname, "The proxy test needs an HTTPS engine endpoint"
+
+    for name in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY"):
+        monkeypatch.delenv(name, raising=False)
+        monkeypatch.delenv(name.lower(), raising=False)
+
+    connect_targets: list[str] = []
+
+    class RejectingProxy(BaseHTTPRequestHandler):
+        def do_CONNECT(self) -> None:
+            connect_targets.append(self.path)
+            self.send_response(502)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), RejectingProxy) as server:
+        if proxy_scheme == "https":
+            server.socket = _proxy_tls_context(tmp_path, monkeypatch).wrap_socket(server.socket, server_side=True)
+        thread = Thread(target=server.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True)
+        thread.start()
+        try:
+            # The proxy rejects CONNECT before the command can reach Kusto, so no credential is needed.
+            with KustoClient(cluster) as client:
+                client.set_proxy(f"{proxy_scheme}://127.0.0.1:{server.server_port}")
+                properties = ClientRequestProperties()
+                properties.set_option(ClientRequestProperties.request_timeout_option_name, timedelta(seconds=5))
+                with pytest.raises(KustoNetworkError) as error:
+                    client.execute_mgmt(database, ".show version", properties)
+                assert isinstance(error.value.__cause__, ProxyError)
+        finally:
+            server.shutdown()
+            thread.join()
+
+    assert set(connect_targets) == {f"{target.hostname}:{target.port or 443}"}
 
 
 class TestE2E:
