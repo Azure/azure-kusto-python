@@ -57,6 +57,9 @@ The E2E tests authenticate with [DefaultAzureCredential](https://learn.microsoft
 
 It is recommended to use the [azure cli](https://learn.microsoft.com/en-us/cli/azure/install-azure-cli?view=azure-cli-latest) command `az login` to authenticate with your Azure account to run the tests.
 
+The database-principals test expects the authenticated principal to have a directly assigned database role.
+If access is inherited, set `TEST_EXPECTED_PRINCIPAL_FQN` to an existing principal with a directly assigned role in the test database.
+
 #### Token Provider Tests
 
 To run the optional `token_provider` tests, you will need to set the booleans at the top of the file `test_token_providers.py` and the following environment variables in addition to the previous ones:
@@ -160,6 +163,7 @@ Authorize this pipeline to use the group in Azure DevOps Library > Pipeline perm
 Configure these variables in the group:
 
 - `TEST_DATABASE` and `ENGINE_CONNECTION_STRING` are required.
+- Optional non-secret `TEST_EXPECTED_PRINCIPAL_FQN` overrides the authenticated principal in the database-principals test.
 - Secret `TEST_BLOB` (a blob SAS URI for `dataset.csv`) enables blob-ingestion coverage.
 - `APPLICATION_INSIGHTS_ENGINE_CONNECTION_STRING` enables Application Insights coverage;
   `APPLICATION_INSIGHTS_TEST_DATABASE` is required when that connection string is configured.
