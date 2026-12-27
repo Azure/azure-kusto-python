@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- `dataframe_from_result_table` now applies the sign of a negative timespan to the entire value. Previously a timespan of a day or more, such as `-1.02:03:04`, was converted to `-1 day + 02:03:04`.
+
 ### Security
 - Cluster URIs are now parsed strictly and canonicalized once, so trusted-endpoint validation, token acquisition, cloud metadata lookup and HTTP requests all use the same host. Surrounding whitespace is still trimmed. A data source is rejected with `KustoClientInvalidConnectionStringException` when it is an absolute URI with a scheme other than `http` or `https`; contains backslashes, control characters or user information; has whitespace or non-ASCII characters in the host; or has an invalid port. Connection strings are rejected when `KustoConnectionStringBuilder` is created; a data source assigned later is rejected when a client is created.
 - Ingest clients validate the data source before endpoint auto-correction, so a malformed URI is rejected rather than rewritten into a valid one. This release of `azure-kusto-ingest` requires the matching `azure-kusto-data` release.

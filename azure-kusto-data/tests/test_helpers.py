@@ -7,7 +7,7 @@ import os
 import pytest
 
 from azure.kusto.data._models import KustoResultTable
-from azure.kusto.data.helpers import dataframe_from_result_table, parse_datetime
+from azure.kusto.data.helpers import dataframe_from_result_table, parse_datetime, parse_timedelta
 from azure.kusto.data.response import KustoResponseDataSetV2
 import pandas
 import numpy
@@ -108,6 +108,19 @@ assert df.iloc[0].RecordInt == 5678
 # Testing missing type conversion
 with pytest.raises(Exception):
     df_missing_type = dataframe_from_result_table(response.primary_results[0])
+
+
+@pytest.mark.parametrize(
+    "raw_value, expected",
+    [
+        ("-1.02:03:04.5000001", -pandas.Timedelta(days=1, hours=2, minutes=3, seconds=4, milliseconds=500, nanoseconds=100)),
+        ("-1.00:00:00", -pandas.Timedelta(days=1)),
+        ("-02:03:04", -pandas.Timedelta(hours=2, minutes=3, seconds=4)),
+        ("1.02:03:04", pandas.Timedelta(days=1, hours=2, minutes=3, seconds=4)),
+    ],
+)
+def test_parse_timedelta(raw_value, expected):
+    assert parse_timedelta(raw_value) == expected
 
 
 def test_pandas_mixed_date():
