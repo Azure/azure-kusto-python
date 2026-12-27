@@ -16,9 +16,10 @@ import responses
 
 from azure.kusto.data import KustoConnectionStringBuilder
 from azure.kusto.data.data_format import DataFormat
-from azure.kusto.data.exceptions import KustoClientInvalidConnectionStringException
+from azure.kusto.data.exceptions import KustoBlobError, KustoClientInvalidConnectionStringException
 
-from azure.kusto.ingest import KustoStreamingIngestClient, QueuedIngestClient, IngestionProperties, IngestionStatus, _resource_manager
+from azure.kusto.ingest import KustoStreamingIngestClient, QueuedIngestClient, IngestionProperties, IngestionStatus, StreamDescriptor, _resource_manager
+from azure.kusto.ingest._stream_extensions import chain_streams
 from azure.kusto.ingest.exceptions import KustoQueueError
 from azure.kusto.ingest.managed_streaming_ingest_client import ManagedStreamingIngestClient
 
@@ -621,6 +622,32 @@ class TestQueuedIngestClient:
         assert containers_selected_with_round_robin[0].storage_account_name == containers_selected_with_round_robin[2].storage_account_name
         assert containers_selected_with_round_robin[1].storage_account_name == containers_selected_with_round_robin[3].storage_account_name
         assert containers_selected_with_round_robin[1].storage_account_name != containers_selected_with_round_robin[2].storage_account_name
+
+    @staticmethod
+    def _upload_with_failing_first_container(stream):
+        uploads = []
+
+        def upload_blob(data, timeout):
+            uploads.append(data.read())
+            if len(uploads) == 1:
+                raise OSError("first container is unavailable")
+
+        containers = [_resource_manager._ResourceUri(url) for url in (TEMP_STORAGE_URL, TEMP_STORAGE2_URL)]
+        with QueuedIngestClient("https://ingest-somecluster.kusto.windows.net") as client, stream:
+            for container in containers:
+                client._resource_manager._ranked_storage_account_set.add_storage_account(container.storage_account_name)
+            with patch("azure.storage.blob.BlobClient.upload_blob", side_effect=upload_blob):
+                client.upload_blob(containers, StreamDescriptor(stream), "database", "table", stream, None, 10, 3)
+        return uploads
+
+    def test_upload_blob_retry_rewinds_stream(self):
+        stream = io.BytesIO(b"header\ndata")
+        stream.seek(len(b"header\n"))
+        assert self._upload_with_failing_first_container(stream) == [b"data", b"data"]
+
+    def test_upload_blob_does_not_retry_consumed_unseekable_stream(self):
+        with pytest.raises(KustoBlobError):
+            self._upload_with_failing_first_container(chain_streams([io.BytesIO(b"data")]))
 
     @responses.activate
     @patch(
