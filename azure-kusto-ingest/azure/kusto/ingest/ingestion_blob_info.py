@@ -33,7 +33,7 @@ class IngestionBlobInfo:
         self.properties["ApplicationForTracing"] = application_for_tracing
         self.properties["ClientVersionForTracing"] = client_version_for_tracing
 
-        additional_properties = ingestion_properties.additional_properties or {}
+        additional_properties = dict(ingestion_properties.additional_properties or {})
         additional_properties["authorizationContext"] = auth_context
 
         tags = []

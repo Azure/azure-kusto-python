@@ -110,6 +110,23 @@ class IngestionBlobInfoTest(unittest.TestCase):
         blob_info = IngestionBlobInfo(blob, properties, auth_context="authorizationContextText")
         self._verify_ingestion_blob_info_result(blob_info.to_json())
 
+    def test_blob_info_does_not_modify_additional_properties(self):
+        """Tests that an additional_properties dictionary shared between ingestions doesn't carry over values from one to the other."""
+        shared = {"creationTime": "2020-01-01"}
+        blob = BlobDescriptor("somepath", 10)
+
+        first = IngestionProperties(database="database", table="first", additional_properties=shared, ingest_by_tags=["tag"], ingest_if_not_exists=["tag"])
+        IngestionBlobInfo(blob, first, auth_context="authorizationContextText")
+        assert shared == {"creationTime": "2020-01-01"}
+
+        second = IngestionProperties(database="database", table="second", additional_properties=shared)
+        blob_info = IngestionBlobInfo(blob, second, auth_context="authorizationContextText")
+        assert blob_info.properties["AdditionalProperties"] == {
+            "creationTime": "2020-01-01",
+            "authorizationContext": "authorizationContextText",
+            "format": "csv",
+        }
+
     def _verify_ingestion_blob_info_result(self, ingestion_blob_info):
         result = json.loads(ingestion_blob_info)
         assert result is not None
