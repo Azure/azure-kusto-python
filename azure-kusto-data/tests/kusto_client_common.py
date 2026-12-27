@@ -13,7 +13,7 @@ from requests import HTTPError
 from azure.kusto.data._models import KustoResultRow, KustoResultTable, KustoStreamingResultTable
 from azure.kusto.data.response import WellKnownDataSet, KustoStreamingResponseDataSet, KustoResponseDataSet
 
-from pandas import DataFrame, Series, to_datetime
+from pandas import DataFrame, Series, Timedelta, to_datetime
 from pandas.testing import assert_frame_equal
 
 
@@ -322,13 +322,13 @@ class KustoClientTestsMixin:
                     "NaT",
                     0,
                     "1 days 00:00:01.0010001",
-                    "-2 days 00:00:02.0020002",
+                    -Timedelta("2 days 00:00:02.0020002"),
                     "3 days 00:00:03.0030003",
-                    "-4 days 00:00:04.0040004",
+                    -Timedelta("4 days 00:00:04.0040004"),
                     "5 days 00:00:05.0050005",
-                    "-6 days 00:00:06.0060006",
+                    -Timedelta("6 days 00:00:06.0060006"),
                     "7 days 00:00:07.0070007",
-                    "-8 days 00:00:08.0080008",
+                    -Timedelta("8 days 00:00:08.0080008"),
                     "9 days 00:00:09.0090009",
                 ],
                 dtype="timedelta64[ns]",

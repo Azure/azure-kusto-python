@@ -148,5 +148,7 @@ def parse_timedelta(raw_value: Union[int, float, str]) -> "pd.Timedelta":
         if "." not in parts[0]:
             return pd.to_timedelta(raw_value)
         else:
-            formatted_value = raw_value.replace(".", " days ", 1)
-            return pd.to_timedelta(formatted_value)
+            formatted_value = raw_value.lstrip("-").replace(".", " days ", 1)
+            result = pd.to_timedelta(formatted_value)
+            # Pandas applies a leading minus only to the days, while in Kusto it applies to the entire value
+            return -result if raw_value.startswith("-") else result
