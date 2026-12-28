@@ -1,0 +1,402 @@
+schema_version: 1
+tests:
+  azure-kusto-ingest/tests/test_e2e_ingest.py::TestE2E::test_csv_ingest_existing_table:
+    description: Ingest plain and gzip CSV files with a column mapping into an existing table.
+    kind: live-service
+    checks:
+      - Ingesting both files makes 20 rows visible.
+    config:
+      required_env: [ENGINE_CONNECTION_STRING, TEST_DATABASE]
+      optional_env: [DM_CONNECTION_STRING]
+      setup: [CSV, Ordinal column mappings, Immediate flush requested]
+    variants:
+      ManagedStreaming:
+        config:
+          setup: [KustoStreamingIngestClient]
+        introduced:
+          date: "2021-12-19"
+          source: https://github.com/Azure/azure-kusto-python/pull/344
+          why: Extend the existing mapped CSV test to the direct streaming client.
+          why_basis: inferred
+      NormalClient:
+        config:
+          setup: [QueuedIngestClient]
+        introduced:
+          date: "2021-12-19"
+          source: https://github.com/Azure/azure-kusto-python/pull/344
+          why: Keep queued CSV ingestion as a separately collected variant.
+          why_basis: inferred
+    introduced:
+      date: "2018-09-25"
+      source: https://github.com/Azure/azure-kusto-python/pull/64
+      why: Exercise mapped plain and compressed CSV file ingestion when success reporting was introduced.
+      why_basis: inferred
+
+  azure-kusto-ingest/tests/test_e2e_ingest.py::TestE2E::test_csv_ingest_ignore_first_record:
+    description: Compare how queued and direct streaming CSV ingestion handle ignore_first_record.
+    kind: live-service
+    checks:
+      - Ingest both plain and gzip CSV with ignore_first_record set and verify the resulting row count.
+    config:
+      required_env: [ENGINE_CONNECTION_STRING, TEST_DATABASE]
+      optional_env: [DM_CONNECTION_STRING]
+      setup: [CSV, Ordinal column mappings, Immediate flush requested]
+    variants:
+      ManagedStreaming:
+        config:
+          setup: [KustoStreamingIngestClient]
+        checks:
+          - Direct streaming retains the first record of both files; 20 rows are visible.
+      NormalClient:
+        config:
+          setup: [QueuedIngestClient]
+        checks:
+          - Queued ingestion drops the first record of each file; 18 rows are visible.
+    introduced:
+      date: "2023-04-27"
+      source: https://github.com/Azure/azure-kusto-python/pull/471
+      why: Verify the IgnoreFirstRecord ingestion property against the service.
+      why_basis: recorded
+
+  azure-kusto-ingest/tests/test_e2e_ingest.py::TestE2E::test_ingest_blob:
+    description: Ingest a CSV blob through the queued client with and without a size hint.
+    kind: live-service
+    checks:
+      - The BlobDescriptor with a size makes 10 rows visible.
+      - The same blob with size set to None makes another 10 rows visible.
+    config:
+      required_env: [ENGINE_CONNECTION_STRING, TEST_DATABASE]
+      optional_env: [DM_CONNECTION_STRING, TEST_BLOB]
+      setup: [CSV, Ordinal column mappings, TEST_BLOB references the dataset.csv blob]
+      skip_if: TEST_BLOB is unset or empty.
+    variants: {}
+    introduced:
+      date: "2021-11-08"
+      source: https://github.com/Azure/azure-kusto-python/pull/343
+      why: Cover support for omitting the blob size from the descriptor.
+      why_basis: recorded
+
+  azure-kusto-ingest/tests/test_e2e_ingest.py::TestE2E::test_ingest_complicated_props:
+    description: Ingest plain and gzip JSON file descriptors with combined queued ingestion properties.
+    kind: live-service
+    checks:
+      - Two FileDescriptor submissions make 4 rows visible with the combined settings.
+    config:
+      required_env: [ENGINE_CONNECTION_STRING, TEST_DATABASE]
+      optional_env: [DM_CONNECTION_STRING]
+      setup:
+        - Use QueuedIngestClient and JSON column mappings.
+        - Supply source IDs, tags, ingest-if-not-exists, validation, and queue reporting.
+        - Do not request immediate flush.
+    variants: {}
+    introduced:
+      date: "2018-09-25"
+      source: https://github.com/Azure/azure-kusto-python/pull/64
+      why: Exercise delivery with several ingestion properties used together.
+      why_basis: inferred
+
+  azure-kusto-ingest/tests/test_e2e_ingest.py::TestE2E::test_ingest_from_stream:
+    description: Ingest text and precompressed JSON streams with queued and managed clients.
+    kind: live-service
+    checks:
+      - A StringIO and a StreamDescriptor marked compressed make 4 rows visible.
+    config:
+      required_env: [ENGINE_CONNECTION_STRING, TEST_DATABASE]
+      optional_env: [DM_CONNECTION_STRING]
+      setup: [JSON column mappings, Tags and validation settings, Queue reporting, No immediate flush]
+    variants:
+      ManagedStreaming:
+        config:
+          setup: [ManagedStreamingIngestClient]
+      NormalClient:
+        config:
+          setup: [QueuedIngestClient]
+    introduced:
+      date: "2021-12-19"
+      source: https://github.com/Azure/azure-kusto-python/pull/344
+      why: Cover stream ingestion for the new managed client and the newly supported non-streaming client path.
+      why_basis: recorded
+
+  azure-kusto-ingest/tests/test_e2e_ingest.py::TestE2E::test_json_ingest_existing_table:
+    description: Ingest plain and gzip JSON into an existing table using explicit column mappings.
+    kind: live-service
+    checks:
+      - Both files submitted through the queued client make 4 rows visible.
+    config:
+      required_env: [ENGINE_CONNECTION_STRING, TEST_DATABASE]
+      optional_env: [DM_CONNECTION_STRING]
+      setup: [QueuedIngestClient, JSON column mappings, Immediate flush requested]
+    variants: {}
+    introduced:
+      date: "2018-09-25"
+      source: https://github.com/Azure/azure-kusto-python/pull/64
+      why: Exercise mapped ingestion of both plain and compressed JSON against an existing table.
+      why_basis: inferred
+
+  azure-kusto-ingest/tests/test_e2e_ingest.py::TestE2E::test_json_ingest_existing_table_no_mapping:
+    description: Ingest plain and gzip JSON without supplying an ingestion mapping.
+    kind: live-service
+    checks:
+      - Both files submitted without mapping properties through the queued client make 4 rows visible.
+    config:
+      required_env: [ENGINE_CONNECTION_STRING, TEST_DATABASE]
+      optional_env: [DM_CONNECTION_STRING]
+      setup: [QueuedIngestClient, JSON, Immediate flush requested]
+    variants: {}
+    introduced:
+      date: "2022-02-01"
+      source: https://github.com/Azure/azure-kusto-python/pull/366
+      why: Verify that ingestion mapping is no longer required.
+      why_basis: recorded
+
+  azure-kusto-ingest/tests/test_e2e_ingest.py::TestE2E::test_json_ingestion_ingest_by_tag:
+    description: Suppress duplicate queued JSON ingestion using an ingest-by tag.
+    kind: live-service
+    checks:
+      - The first submission makes 2 rows visible.
+      - Resubmitting plain and gzip inputs with the same tag leaves both sync and async counts at 2 during the observation window.
+    config:
+      required_env: [ENGINE_CONNECTION_STRING, TEST_DATABASE]
+      optional_env: [DM_CONNECTION_STRING]
+      setup: [QueuedIngestClient, JSON column mappings, Matching ingest_by_tags and ingest_if_not_exists, Immediate flush requested]
+    variants: {}
+    introduced:
+      date: "2018-09-25"
+      source: https://github.com/Azure/azure-kusto-python/pull/64
+      why: Verify that an existing ingest-by tag prevents repeated ingestion.
+      why_basis: inferred
+
+  azure-kusto-ingest/tests/test_e2e_ingest.py::TestE2E::test_managed_ingest_from_file:
+    description: Ingest a small CSV file through the managed streaming client.
+    kind: live-service
+    checks:
+      - ingest_from_file returns SUCCESS and 10 rows become visible.
+    config:
+      required_env: [ENGINE_CONNECTION_STRING, TEST_DATABASE]
+      optional_env: [DM_CONNECTION_STRING]
+      setup: [ManagedStreamingIngestClient, CSV, Streaming ingestion enabled]
+    variants: {}
+    introduced:
+      date: "2026-12-23"
+      source: https://github.com/Azure/azure-kusto-python/pull/696
+      why: Cover the supported managed V1 file-ingestion path.
+      why_basis: recorded
+
+  azure-kusto-ingest/tests/test_e2e_ingest.py::TestE2E::test_managed_ingest_from_file_sizes:
+    description: Verify that managed file ingestion routes by compressed size and that queued data arrives.
+    kind: live-service
+    checks:
+      - Raw and gzip sizes are checked against 4 MiB; the small file returns SUCCESS and the compressed medium and large files return QUEUED.
+      - A file over 4 MiB only before compression takes the streaming path and raises HTTP 413 with StreamingIngestionRequestDataTooLargeException.
+      - The ordered row IDs equal the complete set from the accepted files.
+    config:
+      required_env: [ENGINE_CONNECTION_STRING, TEST_DATABASE]
+      optional_env: [DM_CONNECTION_STRING]
+      setup: [ManagedStreamingIngestClient, Deterministic gzip CSV fixtures, Streaming ingestion enabled, Immediate flush requested]
+    variants: {}
+    introduced:
+      date: "2026-12-23"
+      source: https://github.com/Azure/azure-kusto-python/pull/696
+      why: Cover compressed-size routing without conflating SDK selection with service acceptance.
+      why_basis: recorded
+
+  azure-kusto-ingest/tests/test_e2e_ingest.py::TestE2E::test_managed_ingest_parallel_streams_visible_after_close:
+    description: Verify that concurrent managed stream submissions arrive after their clients close.
+    kind: live-service
+    checks:
+      - Each submission through its own synchronous client returns SUCCESS or QUEUED.
+      - After all three client contexts exit, 30 rows become visible.
+    config:
+      required_env: [ENGINE_CONNECTION_STRING, TEST_DATABASE]
+      optional_env: [DM_CONNECTION_STRING]
+      setup: [ManagedStreamingIngestClient, CSV input streams, Streaming ingestion enabled, Immediate flush requested]
+    variants: {}
+    introduced:
+      date: "2026-12-23"
+      source: https://github.com/Azure/azure-kusto-python/pull/696
+      why: Cover row visibility after concurrent managed V1 clients close.
+      why_basis: recorded
+
+  azure-kusto-ingest/tests/test_e2e_ingest.py::TestE2E::test_managed_ingest_rejects_disabled_streaming:
+    description: Verify the managed-streaming error when the table streaming policy is disabled.
+    kind: live-service
+    checks:
+      - ingest_from_stream raises a permanent KustoApiError with type ending in StreamingIngestionPolicyNotEnabledException.
+    config:
+      required_env: [ENGINE_CONNECTION_STRING, TEST_DATABASE]
+      optional_env: [DM_CONNECTION_STRING]
+      setup: [ManagedStreamingIngestClient, CSV input stream, Table streaming policy disabled]
+    variants: {}
+    introduced:
+      date: "2026-12-23"
+      source: https://github.com/Azure/azure-kusto-python/pull/696
+      why: Verify the supported rejection without assuming automatic queued fallback.
+      why_basis: recorded
+
+  azure-kusto-ingest/tests/test_e2e_ingest.py::TestE2E::test_row_count_retry_exhaustion_is_not_swallowed:
+    description: Verify that exhausted read retries fail the ingestion row-count helper.
+    kind: harness
+    checks:
+      - A mocked HTTP 503 produces five attempts and the helper propagates KustoServiceError.
+    config:
+      required_env: [ENGINE_CONNECTION_STRING, TEST_DATABASE]
+      optional_env: [DM_CONNECTION_STRING]
+      setup: [Shared ingestion class configuration, Mocked HTTP response and async client, No live row-count request]
+    variants: {}
+    introduced:
+      date: "2026-11-16"
+      source: https://github.com/Azure/azure-kusto-python/pull/667
+      why: Prevent the E2E harness from swallowing row-count request failures after retries are exhausted.
+      why_basis: recorded
+
+  azure-kusto-ingest/tests/test_e2e_ingest.py::TestE2E::test_streaming_ingest_from_blob:
+    description: Ingest an uploaded JSON blob through direct and managed streaming clients.
+    kind: live-service
+    checks:
+      - Upload the fixture to a service-provided export container and ingest its blob descriptor.
+      - The selected client makes 2 rows visible.
+    config:
+      required_env: [ENGINE_CONNECTION_STRING, TEST_DATABASE]
+      optional_env: [DM_CONNECTION_STRING]
+      setup: [JSON, JsonMapping reference, Access to export containers, Streaming ingestion enabled]
+    variants:
+      ManagedStreaming:
+        config:
+          setup: [ManagedStreamingIngestClient]
+      NormalClient:
+        config:
+          setup: [KustoStreamingIngestClient]
+    introduced:
+      date: "2024-01-24"
+      source: https://github.com/Azure/azure-kusto-python/pull/517
+      why: Cover the newly supported streaming ingestion from a blob.
+      why_basis: recorded
+
+  azure-kusto-ingest/tests/test_e2e_ingest.py::TestE2E::test_streaming_ingest_from_csv_file:
+    description: Ingest plain and gzip CSV file paths through the direct streaming client.
+    kind: live-service
+    checks:
+      - Ingesting both files makes 20 rows visible.
+    config:
+      required_env: [ENGINE_CONNECTION_STRING, TEST_DATABASE]
+      optional_env: [DM_CONNECTION_STRING]
+      setup: [KustoStreamingIngestClient, CSV, Streaming ingestion enabled]
+    variants: {}
+    introduced:
+      date: "2019-05-13"
+      source: https://github.com/Azure/azure-kusto-python/pull/131
+      why: Exercise plain and gzip CSV file ingestion in the streaming suite.
+      why_basis: inferred
+
+  azure-kusto-ingest/tests/test_e2e_ingest.py::TestE2E::test_streaming_ingest_from_csv_io_streams:
+    description: Ingest CSV from binary and text in-memory streams through the direct streaming client.
+    kind: live-service
+    checks:
+      - One BytesIO submission and one StringIO submission make 2 rows visible.
+    config:
+      required_env: [ENGINE_CONNECTION_STRING, TEST_DATABASE]
+      optional_env: [DM_CONNECTION_STRING]
+      setup: [KustoStreamingIngestClient, CSV, Streaming ingestion enabled]
+    variants: {}
+    introduced:
+      date: "2019-05-13"
+      source: https://github.com/Azure/azure-kusto-python/pull/131
+      why: Exercise both in-memory stream types; the original IO test also covered JSON.
+      why_basis: inferred
+
+  azure-kusto-ingest/tests/test_e2e_ingest.py::TestE2E::test_streaming_ingest_from_dataframe:
+    description: Ingest a dataframe through the queued client and round-trip a dynamic column.
+    kind: live-service
+    checks:
+      - One row becomes visible.
+      - Querying by the generated row ID returns the original dynamic list.
+    config:
+      required_env: [ENGINE_CONNECTION_STRING, TEST_DATABASE]
+      optional_env: [DM_CONNECTION_STRING]
+      setup: [QueuedIngestClient despite the test name, pandas, Immediate flush requested]
+    variants: {}
+    introduced:
+      date: "2019-05-13"
+      source: https://github.com/Azure/azure-kusto-python/pull/131
+      why: Cover dataframe input in the ingestion E2E suite.
+      why_basis: inferred
+
+  azure-kusto-ingest/tests/test_e2e_ingest.py::TestE2E::test_streaming_ingest_from_json_file:
+    description: Ingest plain and gzip JSON file paths through the direct streaming client.
+    kind: live-service
+    checks:
+      - Both files ingested with the named JSON mapping make 4 rows visible.
+    config:
+      required_env: [ENGINE_CONNECTION_STRING, TEST_DATABASE]
+      optional_env: [DM_CONNECTION_STRING]
+      setup: [KustoStreamingIngestClient, JSON, JsonMapping reference, Streaming ingestion enabled]
+    variants: {}
+    introduced:
+      date: "2019-05-13"
+      source: https://github.com/Azure/azure-kusto-python/pull/131
+      why: Exercise plain and gzip mapped JSON file ingestion in the streaming suite.
+      why_basis: inferred
+
+  azure-kusto-ingest/tests/test_e2e_ingest.py::TestE2E::test_streaming_ingest_from_json_io_streams:
+    description: Ingest JSON from binary and text in-memory streams through the direct streaming client.
+    kind: live-service
+    checks:
+      - One BytesIO submission and one StringIO submission with the named JSON mapping make 2 rows visible.
+    config:
+      required_env: [ENGINE_CONNECTION_STRING, TEST_DATABASE]
+      optional_env: [DM_CONNECTION_STRING]
+      setup: [KustoStreamingIngestClient, JSON, JsonMapping reference, Streaming ingestion enabled]
+    variants: {}
+    introduced:
+      date: "2020-04-13"
+      source: https://github.com/Azure/azure-kusto-python/pull/219
+      why: Give the JSON in-memory inputs their own E2E case after splitting the combined CSV and JSON IO test.
+      why_basis: inferred
+
+  azure-kusto-ingest/tests/test_e2e_ingest.py::TestE2E::test_streaming_ingest_from_opened_file:
+    description: Ingest an opened CSV file as a stream through direct and managed streaming clients.
+    kind: live-service
+    checks:
+      - The selected client ingests the text file handle and 10 rows become visible.
+    config:
+      required_env: [ENGINE_CONNECTION_STRING, TEST_DATABASE]
+      optional_env: [DM_CONNECTION_STRING]
+      setup: [CSV, Open text file, Streaming ingestion enabled]
+    variants:
+      ManagedStreaming:
+        config:
+          setup: [ManagedStreamingIngestClient]
+        introduced:
+          date: "2021-12-19"
+          source: https://github.com/Azure/azure-kusto-python/pull/344
+          why: Exercise the opened-file path through the newly added managed client.
+          why_basis: inferred
+      NormalClient:
+        config:
+          setup: [KustoStreamingIngestClient]
+        introduced:
+          date: "2021-12-19"
+          source: https://github.com/Azure/azure-kusto-python/pull/344
+          why: Keep direct streaming from an opened file as a separately collected variant.
+          why_basis: inferred
+    introduced:
+      date: "2019-05-13"
+      source: https://github.com/Azure/azure-kusto-python/pull/131
+      why: Cover streaming input from an already opened file rather than a path.
+      why_basis: inferred
+
+  azure-kusto-ingest/tests/test_e2e_ingest.py::TestE2E::test_tsv_ingestion_csv_mapping:
+    description: Ingest a TSV file through the queued client with ordinal CSV column mappings.
+    kind: live-service
+    checks:
+      - The TSV submission with the CSV mapping makes 10 rows visible.
+    config:
+      required_env: [ENGINE_CONNECTION_STRING, TEST_DATABASE]
+      optional_env: [DM_CONNECTION_STRING]
+      setup: [QueuedIngestClient, TSV, Ordinal CSV column mappings, Immediate flush requested]
+    variants: {}
+    introduced:
+      date: "2018-09-25"
+      source: https://github.com/Azure/azure-kusto-python/pull/64
+      why: Verify that TSV data can use the existing ordinal mapping.
+      why_basis: inferred

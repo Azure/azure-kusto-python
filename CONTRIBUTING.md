@@ -57,6 +57,9 @@ The E2E tests authenticate with [DefaultAzureCredential](https://learn.microsoft
 
 It is recommended to use the [azure cli](https://learn.microsoft.com/en-us/cli/azure/install-azure-cli?view=azure-cli-latest) command `az login` to authenticate with your Azure account to run the tests.
 
+The database-principals test expects the authenticated principal to have a directly assigned database role.
+If access is inherited, set `TEST_EXPECTED_PRINCIPAL_FQN` to an existing principal with a directly assigned role in the test database.
+
 #### Token Provider Tests
 
 To run the optional `token_provider` tests, you will need to set the booleans at the top of the file `test_token_providers.py` and the following environment variables in addition to the previous ones:
@@ -166,7 +169,13 @@ Configure these variables in the group:
 
 The YAML explicitly maps these group variables into the test process environment,
 including variables marked secret. Missing required inputs fail with an error.
-Missing optional inputs generate warnings and disable their related coverage.
+Missing optional inputs listed above generate warnings and may skip the related tests.
+
+To override the principal used by the database-principals test, set `TEST_EXPECTED_PRINCIPAL_FQN`
+as a non-secret group variable. [Azure Pipelines exposes non-secret variables as environment variables](https://learn.microsoft.com/en-us/azure/devops/pipelines/process/variables?view=azure-devops#environment-variables)
+without an explicit YAML mapping. When unset or empty, the test uses the authenticated principal
+without a warning and still runs.
+
 Trusted builds authenticate through the `kusto-connectors-arm-sc` service connection,
 whose identity needs access to both the Kusto test database and the Application Insights resource.
 Authorize the pipeline to use this service connection and configure its workload identity
