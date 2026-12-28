@@ -5,7 +5,8 @@ tests:
     kind: live-service
     checks:
       - Fetched settings equal the default cloud settings by value but are not the fallback object.
-      - Looking up the same cluster, including with a path appended, returns the same cached object.
+      - Repeating the lookup with the original URI returns the same cached object.
+      - Looking up the URI with an appended path returns settings equal by value.
     config:
       required_env: [ENGINE_CONNECTION_STRING, TEST_DATABASE]
       skip_if: ENGINE_CONNECTION_STRING contains .dev.
