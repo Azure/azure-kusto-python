@@ -27,6 +27,7 @@ from azure.kusto.ingest import (
     QueuedIngestClient,
     KustoStreamingIngestClient,
     IngestionProperties,
+    IngestionStatus,
     ColumnMapping,
     ValidationPolicy,
     ValidationOptions,
@@ -39,7 +40,6 @@ from azure.kusto.ingest import (
     ManagedStreamingIngestClient,
 )
 from azure.kusto.ingest._resource_manager import _ResourceUri
-from azure.kusto.ingest.base_ingest_client import IngestionStatus
 
 
 @pytest.fixture(params=["ManagedStreaming", "NormalClient"])
