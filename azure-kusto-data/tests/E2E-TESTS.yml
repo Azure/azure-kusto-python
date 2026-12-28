@@ -1,0 +1,208 @@
+schema_version: 1
+tests:
+  azure-kusto-data/tests/test_e2e_data.py::TestE2E::test_cloud_info:
+    description: Resolve and cache cloud metadata for a Kusto cluster.
+    kind: live-service
+    checks:
+      - Fetched settings equal the default cloud settings by value but are not the fallback object.
+      - Looking up the same cluster, including with a path appended, returns the same cached object.
+    config:
+      required_env: [ENGINE_CONNECTION_STRING, TEST_DATABASE]
+      skip_if: ENGINE_CONNECTION_STRING contains .dev.
+    variants: {}
+    introduced:
+      date: "2021-06-30"
+      source: https://github.com/Azure/azure-kusto-python/pull/325
+      why: Add coverage for dynamic cloud metadata discovery.
+      why_basis: recorded
+
+  azure-kusto-data/tests/test_e2e_data.py::TestE2E::test_log_analytics_query:
+    description: List Application Insights tables through the synchronous management client.
+    kind: live-service
+    checks:
+      - The .show tables response has one primary result, contains the expected table names, and reports no errors or exceptions.
+    config:
+      required_env: [ENGINE_CONNECTION_STRING, TEST_DATABASE]
+      optional_env: [APPLICATION_INSIGHTS_ENGINE_CONNECTION_STRING, APPLICATION_INSIGHTS_TEST_DATABASE]
+      setup: [Configure the Application Insights database when its endpoint is set.]
+      skip_if: APPLICATION_INSIGHTS_ENGINE_CONNECTION_STRING is unset or empty.
+    variants: {}
+    introduced:
+      date: "2022-08-16"
+      source: https://github.com/Azure/azure-kusto-python/pull/407
+      why: Add E2E coverage for the Application Insights flow.
+      why_basis: recorded
+
+  azure-kusto-data/tests/test_e2e_data.py::TestE2E::test_log_analytics_query_async:
+    description: List Application Insights tables through the asynchronous management client.
+    kind: live-service
+    checks:
+      - The awaited .show tables response has one primary result, contains the expected table names, and reports no errors or exceptions.
+    config:
+      required_env: [ENGINE_CONNECTION_STRING, TEST_DATABASE]
+      optional_env: [APPLICATION_INSIGHTS_ENGINE_CONNECTION_STRING, APPLICATION_INSIGHTS_TEST_DATABASE]
+      setup: [Configure the Application Insights database when its endpoint is set.]
+      skip_if: APPLICATION_INSIGHTS_ENGINE_CONNECTION_STRING is unset or empty.
+    variants: {}
+    introduced:
+      date: "2022-08-16"
+      source: https://github.com/Azure/azure-kusto-python/pull/407
+      why: Add E2E coverage for the Application Insights flow.
+      why_basis: recorded
+
+  azure-kusto-data/tests/test_e2e_data.py::TestE2E::test_semantic_error:
+    description: Classify a service semantic error through the synchronous query client.
+    kind: live-service
+    checks:
+      - Querying a nonexistent name raises KustoServiceError with is_semantic_error() true.
+    config:
+      required_env: [ENGINE_CONNECTION_STRING, TEST_DATABASE]
+    variants: {}
+    introduced:
+      date: "2025-01-07"
+      source: https://github.com/Azure/azure-kusto-python/pull/561
+      why: Validate the refactored semantic error handling.
+      why_basis: recorded
+
+  azure-kusto-data/tests/test_e2e_data.py::TestE2E::test_semantic_error_async:
+    description: Classify a service semantic error through the asynchronous query client.
+    kind: live-service
+    checks:
+      - Awaiting a query for a nonexistent name raises KustoServiceError with is_semantic_error() true.
+    config:
+      required_env: [ENGINE_CONNECTION_STRING, TEST_DATABASE]
+    variants: {}
+    introduced:
+      date: "2025-01-07"
+      source: https://github.com/Azure/azure-kusto-python/pull/561
+      why: Validate the refactored semantic error handling.
+      why_basis: recorded
+
+  azure-kusto-data/tests/test_e2e_data.py::TestE2E::test_streaming_query:
+    description: Read a two-result streaming query through the synchronous client.
+    kind: live-service
+    checks:
+      - Two primary tables yield the expected ordered fixture rows with tolerant float comparisons.
+      - The result is finished with zero errors and no exceptions.
+    config:
+      required_env: [ENGINE_CONNECTION_STRING, TEST_DATABASE]
+      setup: [Inline-ingest big_source.csv into a disposable table., Skip incomplete result tables.]
+    variants: {}
+    introduced:
+      date: "2021-11-08"
+      source: https://github.com/Azure/azure-kusto-python/pull/315
+      why: Cover the new synchronous streaming query API.
+      why_basis: recorded
+
+  azure-kusto-data/tests/test_e2e_data.py::TestE2E::test_streaming_query_async:
+    description: Read a two-result streaming query through the asynchronous client.
+    kind: live-service
+    checks:
+      - Iterate two primary tables and compare the rows read to ordered fixture rows with tolerant float comparisons.
+      - The result is finished with zero errors and no exceptions.
+    config:
+      required_env: [ENGINE_CONNECTION_STRING, TEST_DATABASE]
+      setup: [Inline-ingest big_source.csv into a disposable table., Skip incomplete result tables.]
+    variants: {}
+    introduced:
+      date: "2021-11-08"
+      source: https://github.com/Azure/azure-kusto-python/pull/315
+      why: Cover the new asynchronous streaming query API.
+      why_basis: recorded
+
+  azure-kusto-data/tests/test_e2e_data.py::TestE2E::test_streaming_query_internal:
+    description: Inspect the initial parsed frames from the synchronous streaming query client.
+    kind: live-service
+    checks:
+      - The first frame is a non-progressive v2.0 DataSetHeader.
+      - The next frame is QueryProperties with list columns and rows of the matching width.
+      - The PrimaryResult frame has list columns and lazy rows; its first row matches the column count.
+    config:
+      required_env: [ENGINE_CONNECTION_STRING, TEST_DATABASE]
+      setup: [Inline-ingest big_source.csv into a disposable table.]
+    variants: {}
+    introduced:
+      date: "2021-11-08"
+      source: https://github.com/Azure/azure-kusto-python/pull/315
+      why: Exercise frame order and lazy row parsing behind the streaming API.
+      why_basis: inferred
+
+  azure-kusto-data/tests/test_e2e_data.py::TestE2E::test_streaming_query_internal_async:
+    description: Inspect the initial parsed frames from the asynchronous streaming query client.
+    kind: live-service
+    checks:
+      - The first awaited frame is a non-progressive v2.0 DataSetHeader.
+      - The next frame is QueryProperties with list columns and rows of the matching width.
+      - The PrimaryResult frame has list columns and async lazy rows; the first awaited row matches the column count.
+    config:
+      required_env: [ENGINE_CONNECTION_STRING, TEST_DATABASE]
+      setup: [Inline-ingest big_source.csv into a disposable table.]
+    variants: {}
+    introduced:
+      date: "2021-11-08"
+      source: https://github.com/Azure/azure-kusto-python/pull/315
+      why: Exercise frame order and async lazy row parsing behind the streaming API.
+      why_basis: inferred
+
+  azure-kusto-data/tests/test_e2e_data.py::test_management_command_uses_proxy:
+    description: Verify that an SDK management command sends CONNECT to the configured loopback proxy.
+    kind: loopback
+    checks:
+      - The listener records the engine hostname and port as the CONNECT authority.
+      - Intentional CONNECT rejection surfaces as KustoNetworkError caused by ProxyError; no command is forwarded.
+    config:
+      required_env: [ENGINE_CONNECTION_STRING, TEST_DATABASE]
+      setup: [Use an HTTPS engine URI for the target authority; no service credentials are used.]
+    variants:
+      http:
+        config:
+          setup: [Use a local HTTP listener.]
+      https:
+        config:
+          setup: [Use a trusted ephemeral certificate and TLS 1.2 or newer on the local HTTPS listener.]
+    introduced:
+      date: "2026-12-23"
+      source: https://github.com/Azure/azure-kusto-python/pull/696
+      why: Bring HTTP and HTTPS management proxy routing coverage to Python.
+      why_basis: recorded
+
+  azure-kusto-data/tests/test_e2e_data.py::test_nullable_query_parameter:
+    description: Bind a typed null and a non-null control through ClientRequestProperties.
+    kind: live-service
+    checks:
+      - The typed null matches only fixture row IDs 1 and 3.
+      - The non-null value matches only fixture row ID 2.
+    config:
+      required_env: [ENGINE_CONNECTION_STRING, TEST_DATABASE]
+      setup: [Use a KQL datatable without provisioning test tables.]
+    variants:
+      bool-true: {}
+      datetime-datetime(2020-01-01): {}
+      guid-guid(00000000-0000-0000-0000-000000000001): {}
+      int-int(42): {}
+      long-long(2147483648): {}
+      real-real(1.25): {}
+      timespan-timespan(1h): {}
+    introduced:
+      date: "2026-12-23"
+      source: https://github.com/Azure/azure-kusto-python/pull/696
+      why: Cover service binding of nullable scalar query parameters in Python.
+      why_basis: recorded
+
+  azure-kusto-data/tests/test_e2e_data.py::test_show_database_principals:
+    description: Find a known database principal through the management API.
+    kind: live-service
+    checks:
+      - The expected PrincipalFQN appears in the .show database principals result.
+    config:
+      required_env: [ENGINE_CONNECTION_STRING, TEST_DATABASE]
+      optional_env: [TEST_EXPECTED_PRINCIPAL_FQN]
+      setup:
+        - Use current_principal() when the override is unset or empty.
+        - The expected principal must have a directly assigned database role.
+    variants: {}
+    introduced:
+      date: "2026-12-23"
+      source: https://github.com/Azure/azure-kusto-python/pull/696
+      why: Cover database-principal lookup using the Python management client.
+      why_basis: recorded
