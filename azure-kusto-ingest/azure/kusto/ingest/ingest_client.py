@@ -192,6 +192,7 @@ class QueuedIngestClient(BaseIngestClient):
         blob_name = "{db}__{table}__{guid}__{file}".format(db=database, table=table, guid=descriptor.source_id, file=descriptor.stream_name)
 
         retries_left = min(max_retries, len(containers))
+        start_position = stream.tell() if stream.seekable() else None
         for container in containers:
             try:
                 blob_service = BlobServiceClient(container.account_uri, proxies=proxy_dict, api_version=_STORAGE_API_VERSION)
@@ -205,5 +206,11 @@ class QueuedIngestClient(BaseIngestClient):
                 retries_left = retries_left - 1
                 # TODO: log the retry once we have a proper logging system
                 self._resource_manager.report_resource_usage_result(container.storage_account_name, False)
-                if retries_left == 0:
+                # A failed upload may have consumed the stream, retrying without rewinding would upload a truncated blob.
+                if retries_left == 0 or start_position is None:
                     raise KustoBlobError(e)
+                try:
+                    stream.seek(start_position)
+                except Exception:
+                    # seekable() does not guarantee that seeking back works, report the upload error rather than the seek error.
+                    raise KustoBlobError(e) from e
