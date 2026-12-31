@@ -209,4 +209,8 @@ class QueuedIngestClient(BaseIngestClient):
                 # A failed upload may have consumed the stream, retrying without rewinding would upload a truncated blob.
                 if retries_left == 0 or start_position is None:
                     raise KustoBlobError(e)
-                stream.seek(start_position)
+                try:
+                    stream.seek(start_position)
+                except Exception:
+                    # seekable() does not guarantee that seeking back works, report the upload error rather than the seek error.
+                    raise KustoBlobError(e) from e

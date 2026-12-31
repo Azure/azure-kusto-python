@@ -1,6 +1,7 @@
 # Copyright (c) Microsoft Corporation.
 # Licensed under the MIT License
 import base64
+import gzip
 import io
 import json
 import os
@@ -648,6 +649,15 @@ class TestQueuedIngestClient:
     def test_upload_blob_does_not_retry_consumed_unseekable_stream(self):
         with pytest.raises(KustoBlobError):
             self._upload_with_failing_first_container(chain_streams([io.BytesIO(b"data")]))
+
+    def test_upload_blob_wraps_upload_error_when_rewind_fails(self):
+        # GzipFile reports seekable() even when the stream it reads from cannot seek back.
+        stream = gzip.GzipFile(fileobj=chain_streams([io.BytesIO(gzip.compress(b"data"))]))
+        assert stream.seekable()
+        with pytest.raises(KustoBlobError) as ex:
+            self._upload_with_failing_first_container(stream)
+        assert str(ex.value.inner) == "first container is unavailable"
+        assert ex.value.__cause__ is ex.value.inner
 
     @responses.activate
     @patch(
